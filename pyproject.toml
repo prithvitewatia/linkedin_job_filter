@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=80.10.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "linkedin_job_filter"
+version = "0.1.0"
+description = "A tool to filter out hiring posts from linkedin jobs"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE.md"]
+authors = [
+    { name = "Prithvi singh", email = "prithvisinghtewatia@gmail.com" },
+]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "django==6.1.3",
+    "ollama==0.6.3",
+    "pydantic==2.14.4"
+]
+
+[tool.setuptools.packages.find]
+include = ["job_ingestor", "job_classifier", "linkedin_job_filter"]
