@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Import LinkedIn posts</title></head>
+<body>
+<h1>Import LinkedIn posts</h1>
+<p>Upload a UTF-8 .txt file. Each post needs its URL, ---POST---, the post text, and ---END-POST---.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Upload and classify</button></form>
+<h2>Example file</h2><pre>{{ example_file }}</pre>
+</body></html>
