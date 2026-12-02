@@ -12,7 +12,14 @@ def home(request):
         .select_related("post")
         .order_by("-confidence", "-post__created_at")
     )
-    return render(request, "job_ingestor/home.html", {"jobs": jobs, "job_count": jobs.count()})
+    active_batch = IngestionBatch.objects.filter(
+        status__in=[IngestionBatch.Status.PENDING, IngestionBatch.Status.PROCESSING]
+    ).order_by("-uploaded_at").first()
+    return render(
+        request,
+        "job_ingestor/home.html",
+        {"jobs": jobs, "job_count": jobs.count(), "active_batch": active_batch},
+    )
 
 
 def upload_posts(request):
