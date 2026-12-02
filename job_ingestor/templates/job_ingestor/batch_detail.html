@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ingestion batch {{ batch.pk }}</title>
+{% if batch.status == "pending" or batch.status == "processing" %}<meta http-equiv="refresh" content="4">{% endif %}
+</head><body>
+<h1>Ingestion batch {{ batch.pk }}</h1><p>Status: {{ batch.status }}</p>
+<ul>
+<li>Total posts: {{ batch.total_posts }}</li><li>Processed: {{ batch.processed_posts }}</li>
+<li>Imported and classified: {{ batch.imported_posts }}</li><li>Duplicates skipped: {{ batch.duplicate_posts }}</li>
+<li>Errors: {{ batch.error_count }}</li></ul>
+{% if batch.errors %}<h2>Errors</h2><ul>{% for error in batch.errors %}<li>Line {{ error.line }}{% if error.url %} — {{ error.url }}{% endif %}: {{ error.message }}</li>{% endfor %}</ul>{% endif %}
+<a href="{% url 'ingestion-upload' %}">Upload another file</a>
+</body></html>

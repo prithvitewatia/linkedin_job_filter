@@ -1,3 +1,110 @@
-from django.test import TestCase
+from types import SimpleNamespace
+from unittest.mock import patch
 
-# Create your tests here.
+from django.core.files.base import ContentFile
+from django.test import SimpleTestCase, TestCase
+
+from .models import IngestionBatch, JobPost
+from .parser import normalize_linkedin_url, parse_posts
+from .tasks import process_ingestion_batch
+
+
+class ParsePostsTests(SimpleTestCase):
+    def test_parse_multiple_posts_multiline(self):
+        text = """https://www.linkedin.com/posts/example-1
+---POST---
+line one
+line two
+---END-POST---
+
+https://www.linkedin.com/posts/example-2
+---POST---
+another post
+---END-POST---
+"""
+        posts, issues = parse_posts(text)
+        self.assertEqual(len(posts), 2)
+        self.assertEqual(posts[0].text, "line one\nline two")
+        self.assertEqual(issues, [])
+
+    def test_missing_end_marker_reported(self):
+        posts, issues = parse_posts("https://www.linkedin.com/posts/a\n---POST---\ntext")
+        self.assertEqual(posts, [])
+        self.assertIn("---END-POST---", issues[0].message)
+
+    def test_empty_post_reported(self):
+        posts, issues = parse_posts("https://www.linkedin.com/posts/a\n---POST---\n---END-POST---")
+        self.assertEqual(posts, [])
+        self.assertEqual(issues[0].message, "Post text is empty.")
+
+    def test_url_tracking_removed(self):
+        self.assertEqual(
+            normalize_linkedin_url("https://www.linkedin.com/posts/a?tracking=1#x"),
+            "https://www.linkedin.com/posts/a",
+        )
+
+    def test_non_post_url_rejected(self):
+        with self.assertRaises(ValueError):
+            normalize_linkedin_url("https://www.linkedin.com/in/person")
+
+
+class ProcessBatchTests(TestCase):
+    def create_batch(self, content):
+        batch = IngestionBatch.objects.create()
+        batch.file.save("upload.txt", ContentFile(content.encode()), save=True)
+        return batch
+
+    @patch("job_ingestor.tasks.redis.Redis.from_url")
+    @patch("job_ingestor.tasks.classify_post")
+    def test_import_and_duplicate_skip(self, classify, redis_client):
+        classify.return_value = SimpleNamespace(
+            is_hiring=True, is_relevant=True, confidence=0.9,
+            roles=["Backend Engineer"], reason="Hiring",
+        )
+        redis_client.return_value.set.return_value = True
+        redis_client.return_value.eval.return_value = 1
+        batch = self.create_batch("""https://www.linkedin.com/posts/a
+---POST---
+Post A
+---END-POST---
+
+https://www.linkedin.com/posts/a?tracking=dup
+---POST---
+Duplicate
+---END-POST---
+""")
+        process_ingestion_batch.apply(args=[batch.pk], throw=True)
+        batch.refresh_from_db()
+        self.assertEqual(JobPost.objects.count(), 1)
+        self.assertEqual(batch.imported_posts, 1)
+        self.assertEqual(batch.duplicate_posts, 1)
+        self.assertEqual(batch.status, IngestionBatch.Status.COMPLETED)
+
+    @patch("job_ingestor.tasks.redis.Redis.from_url")
+    @patch("job_ingestor.tasks.classify_post")
+    def test_classification_error_does_not_stop_batch(self, classify, redis_client):
+        redis_client.return_value.set.return_value = True
+        redis_client.return_value.eval.return_value = 1
+        classify.side_effect = [
+            RuntimeError("Ollama unavailable"),
+            SimpleNamespace(
+                is_hiring=True, is_relevant=True, confidence=0.8,
+                roles=["Platform Engineer"], reason="Hiring",
+            ),
+        ]
+        batch = self.create_batch("""https://www.linkedin.com/posts/a
+---POST---
+First post
+---END-POST---
+
+https://www.linkedin.com/posts/b
+---POST---
+Second post
+---END-POST---
+""")
+        process_ingestion_batch.apply(args=[batch.pk], throw=True)
+        batch.refresh_from_db()
+        self.assertEqual(batch.processed_posts, 2)
+        self.assertEqual(batch.imported_posts, 1)
+        self.assertEqual(batch.error_count, 1)
+        self.assertEqual(batch.status, IngestionBatch.Status.COMPLETED)
