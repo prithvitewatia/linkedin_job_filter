@@ -29,20 +29,34 @@ Return these fields:
 - is_relevant: whether the opportunity is relevant to backend/platform
   engineering.
 - roles: concise role titles explicitly or clearly described in the post.
-  Use an empty list when no relevant role is identified.
+  Include the announced role titles even when seniority or another fit factor
+  makes them less suitable; use an empty list only when no role is identified.
 - confidence: a number from 0 to 1 reflecting confidence in the overall
   classification.
 - reason: one short explanation based on the post.
 
-Preferred role areas include:
+Relevant role areas include:
 - Backend Engineer / Backend Developer
 - Python, Django, or FastAPI Engineer
 - Platform Engineer
 - Cloud or Infrastructure Engineer
 - Site Reliability Engineer (SRE)
 - Distributed Systems Engineer
+- Software/Principal Engineer roles with clear engineering work involving
+  backend systems, scalable systems, architecture, or platform development
+
+Seniority is a separate fit consideration, not a relevance exclusion. Do not
+mark an engineering opportunity irrelevant solely because it is Principal,
+Staff, Lead, or more senior than the seeker's target level. A generic
+engineering title with a concrete engineering-team hiring invitation and
+responsibilities such as building scalable systems or driving architecture
+can be relevant to backend/platform engineering even if backend is not in
+the title. Do not infer backend/platform relevance for unrelated engineering
+disciplines without supporting responsibilities.
 
 A post is preferred only when is_hiring AND is_relevant are both true.
+is_relevant describes the engineering domain; seniority/years-of-experience
+fit may be mentioned in reason but must not alone make is_relevant false.
 
 Do not mark a post as an active opportunity when it is:
 - A layoff, job-market discussion, or general career advice
