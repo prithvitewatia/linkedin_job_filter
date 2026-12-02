@@ -58,8 +58,19 @@ def parse_posts(file_text: str):
 def normalize_linkedin_url(value: str) -> str:
     parsed = urlsplit(value.strip())
     host = (parsed.hostname or "").lower()
-    if parsed.scheme not in {"http", "https"} or host not in {"linkedin.com", "www.linkedin.com"}:
-        raise ValueError("URL must be an http(s) LinkedIn URL.")
+    if parsed.scheme not in {"http", "https"}:
+        raise ValueError("URL must use http or https.")
+
+    # LinkedIn now shares posts using lnkd.in short links (for example,
+    # https://lnkd.in/p/...). Keep these links intact so the user can open
+    # the post; only accept LinkedIn-owned hosts, not arbitrary URLs.
+    if host == "lnkd.in":
+        if not parsed.path or parsed.path == "/":
+            raise ValueError("URL does not look like a LinkedIn short link.")
+        return urlunsplit(("https", "lnkd.in", parsed.path.rstrip("/"), "", ""))
+
+    if host not in {"linkedin.com", "www.linkedin.com"}:
+        raise ValueError("URL must be a LinkedIn or lnkd.in URL.")
     if not (parsed.path.startswith("/posts/") or "/feed/update/" in parsed.path):
         raise ValueError("URL does not look like a LinkedIn post URL.")
     return urlunsplit(("https", "www.linkedin.com", parsed.path.rstrip("/"), "", ""))
