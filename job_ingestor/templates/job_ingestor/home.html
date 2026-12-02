@@ -1,6 +1,9 @@
 {% extends "job_ingestor/base.html" %}
 {% block title %}Relevant jobs · RoleRadar{% endblock %}
 {% block content %}
+{% if active_batch %}
+<div id="batch-refresh" data-status-url="{% url 'ingestion-batch-status' active_batch.pk %}" data-processed="{{ active_batch.processed_posts }}"></div>
+{% endif %}
 <section class="hero">
   <div class="hero-copy">
     <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR JOB SEARCH, FILTERED</div>
@@ -59,4 +62,29 @@
     </div>
   {% endif %}
 </section>
+{% if active_batch %}
+<script>
+(() => {
+  const tracker = document.getElementById("batch-refresh");
+  if (!tracker) return;
+  const statusUrl = tracker.dataset.statusUrl;
+  let lastProcessed = Number(tracker.dataset.processed || 0);
+  const refreshShortlist = async () => {
+    try {
+      const response = await fetch(statusUrl, { headers: { "Accept": "application/json" } });
+      if (!response.ok) return;
+      const batch = await response.json();
+      const processed = Number(batch.processed_posts || 0);
+      if (batch.status === "completed" || batch.status === "failed" || processed !== lastProcessed) {
+        window.location.reload();
+        return;
+      }
+    } catch (error) {
+      // Keep the dashboard available if a progress request temporarily fails.
+    }
+  };
+  window.setInterval(refreshShortlist, 2500);
+})();
+</script>
+{% endif %}
 {% endblock %}
