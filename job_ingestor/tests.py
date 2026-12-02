@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.core.files.base import ContentFile
 from django.test import SimpleTestCase, TestCase
 
+from job_classifier.models import Classification
 from .models import IngestionBatch, JobPost
 from .parser import normalize_linkedin_url, parse_posts
 from .tasks import process_ingestion_batch
@@ -108,3 +109,45 @@ Second post
         self.assertEqual(batch.imported_posts, 1)
         self.assertEqual(batch.error_count, 1)
         self.assertEqual(batch.status, IngestionBatch.Status.COMPLETED)
+
+
+class DashboardViewTests(TestCase):
+    def create_classification(self, url, confidence, relevant=True, hiring=True):
+        post = JobPost.objects.create(url=url, text="Hiring a backend engineer.")
+        return Classification.objects.create(
+            post=post,
+            is_hiring=hiring,
+            is_relevant=relevant,
+            confidence=confidence,
+            roles=["Backend Engineer"],
+            reason="Python and Django experience",
+        )
+
+    def test_home_shows_relevant_hiring_posts_by_confidence(self):
+        low = self.create_classification("https://www.linkedin.com/posts/low", 0.65)
+        high = self.create_classification("https://www.linkedin.com/posts/high", 0.92)
+        self.create_classification("https://www.linkedin.com/posts/irrelevant", 0.99, relevant=False)
+        self.create_classification("https://www.linkedin.com/posts/not-hiring", 0.98, hiring=False)
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["jobs"]), [high, low])
+        self.assertContains(response, "Relevant job posts")
+
+    def test_example_file_is_downloadable(self):
+        response = self.client.get("/ingest/example.txt")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment;", response["Content-Disposition"])
+        self.assertContains(response, "---POST---")
+
+    def test_batch_status_endpoint_returns_progress(self):
+        batch = IngestionBatch.objects.create(
+            status=IngestionBatch.Status.PROCESSING,
+            total_posts=5,
+            processed_posts=2,
+            imported_posts=1,
+        )
+        response = self.client.get(f"/ingest/batches/{batch.pk}/status/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["processed_posts"], 2)
+        self.assertEqual(response.json()["status"], "processing")
