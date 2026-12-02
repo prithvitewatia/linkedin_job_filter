@@ -1,5 +1,5 @@
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, render, redirect
 from job_classifier.models import Classification
 from .forms import EXAMPLE_FILE, IngestionUploadForm
 from .models import IngestionBatch
