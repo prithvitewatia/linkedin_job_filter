@@ -1,8 +1,18 @@
-from django.contrib import messages
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from job_classifier.models import Classification
 from .forms import EXAMPLE_FILE, IngestionUploadForm
 from .models import IngestionBatch
 from .tasks import process_ingestion_batch
+
+
+def home(request):
+    jobs = (
+        Classification.objects.filter(is_hiring=True, is_relevant=True)
+        .select_related("post")
+        .order_by("-confidence", "-post__created_at")
+    )
+    return render(request, "job_ingestor/home.html", {"jobs": jobs, "job_count": jobs.count()})
 
 
 def upload_posts(request):
@@ -14,9 +24,33 @@ def upload_posts(request):
             return redirect("ingestion-batch-detail", batch_id=batch.pk)
     else:
         form = IngestionUploadForm()
-    return render(request, "job_ingestor/upload.html", {"form": form, "example_file": EXAMPLE_FILE})
+    return render(request, "job_ingestor/upload.html", {"form": form})
+
+
+def download_example(request):
+    response = HttpResponse(EXAMPLE_FILE, content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="linkedin-posts-example.txt"'
+    return response
 
 
 def batch_detail(request, batch_id):
     batch = get_object_or_404(IngestionBatch, pk=batch_id)
-    return render(request, "job_ingestor/batch_detail.html", {"batch": batch})
+    return render(
+        request,
+        "job_ingestor/batch_detail.html",
+        {"batch": batch},
+    )
+
+
+def batch_status(request, batch_id):
+    batch = get_object_or_404(IngestionBatch, pk=batch_id)
+    return JsonResponse(
+        {
+            "status": batch.status,
+            "total_posts": batch.total_posts,
+            "processed_posts": batch.processed_posts,
+            "imported_posts": batch.imported_posts,
+            "duplicate_posts": batch.duplicate_posts,
+            "error_count": batch.error_count,
+        }
+    )
