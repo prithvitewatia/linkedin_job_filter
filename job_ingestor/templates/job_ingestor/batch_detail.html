@@ -1,12 +1,51 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Ingestion batch {{ batch.pk }}</title>
-{% if batch.status == "pending" or batch.status == "processing" %}<meta http-equiv="refresh" content="4">{% endif %}
-</head><body>
-<h1>Ingestion batch {{ batch.pk }}</h1><p>Status: {{ batch.status }}</p>
-<ul>
-<li>Total posts: {{ batch.total_posts }}</li><li>Processed: {{ batch.processed_posts }}</li>
-<li>Imported and classified: {{ batch.imported_posts }}</li><li>Duplicates skipped: {{ batch.duplicate_posts }}</li>
-<li>Errors: {{ batch.error_count }}</li></ul>
-{% if batch.errors %}<h2>Errors</h2><ul>{% for error in batch.errors %}<li>Line {{ error.line }}{% if error.url %} — {{ error.url }}{% endif %}: {{ error.message }}</li>{% endfor %}</ul>{% endif %}
-<a href="{% url 'ingestion-upload' %}">Upload another file</a>
-</body></html>
+{% extends "job_ingestor/base.html" %}
+{% block title %}Scanning posts · RoleRadar{% endblock %}
+{% block content %}
+<section class="processing-wrap" id="processing" data-status-url="{% url 'ingestion-batch-status' batch.pk %}">
+  <div class="processing-card">
+    <div class="processing-visual" aria-hidden="true"><div class="scan-ring ring-outer"></div><div class="scan-ring ring-inner"></div><div class="scan-center"><span class="scan-star">✦</span></div><span class="scan-dot dot-one"></span><span class="scan-dot dot-two"></span><span class="scan-dot dot-three"></span></div>
+    <div class="eyebrow"><span class="eyebrow-dot"></span> SCAN IN PROGRESS</div>
+    <h1>Finding your<br><span>next opportunity.</span></h1>
+    <p class="processing-copy" id="processing-copy">We’re extracting job posts and checking each one for relevant roles. You can head back to your shortlist while the scan finishes.</p>
+    <div class="progress-summary"><div class="progress-caption"><span id="status-label">Preparing your scan</span><strong id="progress-count">Getting started…</strong></div><div class="progress-track"><span id="progress-bar"></span></div></div>
+    <a class="button button-primary button-full" href="{% url 'home' %}">Return to shortlist <span aria-hidden="true">→</span></a>
+    <p class="redirect-note">Taking you home automatically in <strong id="redirect-count">10</strong> seconds.</p>
+  </div>
+</section>
+<script>
+(() => {
+  const root = document.getElementById("processing");
+  const statusUrl = root.dataset.statusUrl;
+  const statusLabel = document.getElementById("status-label");
+  const progressCount = document.getElementById("progress-count");
+  const progressBar = document.getElementById("progress-bar");
+  const copy = document.getElementById("processing-copy");
+  const redirectCount = document.getElementById("redirect-count");
+  let seconds = 10;
+  const timer = setInterval(() => {
+    seconds -= 1; redirectCount.textContent = seconds;
+    if (seconds <= 0) { clearInterval(timer); window.location.assign("{% url 'home' %}"); }
+  }, 1000);
+  const refresh = async () => {
+    try {
+      const response = await fetch(statusUrl, { headers: { "Accept": "application/json" } });
+      if (!response.ok) return;
+      const data = await response.json();
+      const total = data.total_posts || 0, processed = data.processed_posts || 0;
+      progressBar.style.width = (total ? Math.min(100, Math.round(processed * 100 / total)) : 8) + "%";
+      progressCount.textContent = total ? processed + " / " + total : "Reading file…";
+      if (data.status === "completed") {
+        statusLabel.textContent = "Scan complete"; progressBar.style.width = "100%";
+        progressCount.textContent = data.imported_posts + " relevant posts saved";
+        copy.textContent = "Your scan is complete. Your updated shortlist is ready.";
+      } else if (data.status === "failed") {
+        statusLabel.textContent = "Scan needs attention";
+        copy.textContent = "The scan stopped unexpectedly. Return to your shortlist and try uploading again.";
+      } else if (data.status === "processing") statusLabel.textContent = "Extracting and classifying";
+    } catch (error) { /* Keep the page usable if a status refresh fails. */ }
+  };
+  refresh();
+  const poll = setInterval(() => { if (seconds <= 0) clearInterval(poll); else refresh(); }, 1500);
+})();
+</script>
+{% endblock %}
