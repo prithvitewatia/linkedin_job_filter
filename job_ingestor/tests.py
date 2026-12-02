@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.core.files.base import ContentFile
 from django.test import SimpleTestCase, TestCase
 
+from job_classifier.models import Classification
 from .models import IngestionBatch, JobPost
 from .parser import normalize_linkedin_url, parse_posts
 from .tasks import process_ingestion_batch
@@ -46,6 +47,20 @@ another post
     def test_non_post_url_rejected(self):
         with self.assertRaises(ValueError):
             normalize_linkedin_url("https://www.linkedin.com/in/person")
+
+    def test_linkedin_short_post_url_is_accepted(self):
+        self.assertEqual(
+            normalize_linkedin_url("https://lnkd.in/p/g9pAPeg5"),
+            "https://lnkd.in/p/g9pAPeg5",
+        )
+        self.assertEqual(
+            normalize_linkedin_url("https://lnkd.in/p/gY4ne7Fk?trk=feed"),
+            "https://lnkd.in/p/gY4ne7Fk",
+        )
+
+    def test_non_linkedin_short_url_rejected(self):
+        with self.assertRaises(ValueError):
+            normalize_linkedin_url("https://example.com/p/abc")
 
 
 class ProcessBatchTests(TestCase):
@@ -108,3 +123,58 @@ Second post
         self.assertEqual(batch.imported_posts, 1)
         self.assertEqual(batch.error_count, 1)
         self.assertEqual(batch.status, IngestionBatch.Status.COMPLETED)
+
+
+class DashboardViewTests(TestCase):
+    def create_classification(self, url, confidence, relevant=True, hiring=True):
+        post = JobPost.objects.create(url=url, text="Hiring a backend engineer.")
+        return Classification.objects.create(
+            post=post,
+            is_hiring=hiring,
+            is_relevant=relevant,
+            confidence=confidence,
+            roles=["Backend Engineer"],
+            reason="Python and Django experience",
+        )
+
+    def test_home_shows_relevant_hiring_posts_by_confidence(self):
+        low = self.create_classification("https://www.linkedin.com/posts/low", 0.65)
+        high = self.create_classification("https://www.linkedin.com/posts/high", 0.92)
+        self.create_classification("https://www.linkedin.com/posts/irrelevant", 0.99, relevant=False)
+        self.create_classification("https://www.linkedin.com/posts/not-hiring", 0.98, hiring=False)
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["jobs"]), [high, low])
+        self.assertContains(response, "Relevant job posts")
+
+    def test_home_tracks_active_batch_for_shortlist_refresh(self):
+        batch = IngestionBatch.objects.create(
+            status=IngestionBatch.Status.PROCESSING,
+            total_posts=4,
+            processed_posts=1,
+        )
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["active_batch"], batch)
+        self.assertContains(response, f"/ingest/batches/{batch.pk}/status/")
+
+    def test_example_file_is_downloadable(self):
+        response = self.client.get("/ingest/example.txt")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment;", response["Content-Disposition"])
+        self.assertContains(response, "---POST---")
+
+    def test_batch_status_endpoint_returns_progress(self):
+        batch = IngestionBatch.objects.create(
+            status=IngestionBatch.Status.PROCESSING,
+            total_posts=5,
+            processed_posts=2,
+            imported_posts=1,
+        )
+        response = self.client.get(f"/ingest/batches/{batch.pk}/status/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["processed_posts"], 2)
+        self.assertEqual(response.json()["status"], "processing")

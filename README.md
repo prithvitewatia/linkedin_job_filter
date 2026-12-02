@@ -3,6 +3,13 @@
 A personal tool for classifying job-opportunity posts relevant to backend and
 platform engineering.
 
+## Dashboard
+
+The home page at `/` shows relevant hiring posts sorted by classification
+confidence. Use **Scan for more jobs** to upload a text file of LinkedIn posts.
+The upload page includes a downloadable example, and the scan page displays live
+batch progress before returning to the shortlist.
+
 ## Classifier tests
 
 Run Django tests through Django's test runner so project settings and the app
@@ -53,13 +60,13 @@ uv run python manage.py runserver
 uv run celery -A linkedin_job_filter worker --loglevel=info
 ```
 
-## Running ingestion tests
+## Running tests
 
 Use Django's test runner for Django app tests; do not run them with
 `python -m unittest`, because that does not initialize Django settings or the
 app registry.
 
-Run the ingestion tests:
+Run the ingestion and dashboard tests:
 
 ```bash
 uv run python manage.py test job_ingestor -v 2

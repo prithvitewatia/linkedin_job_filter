@@ -1,8 +1,50 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Import LinkedIn posts</title></head>
-<body>
-<h1>Import LinkedIn posts</h1>
-<p>Upload a UTF-8 .txt file. Each post needs its URL, ---POST---, the post text, and ---END-POST---.</p>
-<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Upload and classify</button></form>
-<h2>Example file</h2><pre>{{ example_file }}</pre>
-</body></html>
+{% extends "job_ingestor/base.html" %}
+{% block title %}Scan LinkedIn posts · RoleRadar{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <a class="back-link" href="{% url 'home' %}">← Back to shortlist</a>
+  <div class="eyebrow"><span class="eyebrow-dot"></span> NEW SCAN</div>
+  <h1>Bring the good<br><span>posts to you.</span></h1>
+  <p>Upload a text file of LinkedIn posts. We’ll extract the links and classify each post for relevant roles.</p>
+</section>
+<section class="upload-layout">
+  <div class="upload-panel">
+    <div class="panel-heading"><div class="panel-icon" aria-hidden="true">↑</div><div><h2>Upload your posts</h2><p>One text file · UTF-8 · up to 2 MB</p></div></div>
+    <form method="post" enctype="multipart/form-data" class="upload-form">
+      {% csrf_token %}
+      <label class="file-drop" for="{{ form.file.id_for_label }}">
+        <span class="file-symbol" aria-hidden="true">⇧</span>
+        <strong>Choose a .txt file</strong>
+        <span>Click to browse your files</span>
+        {{ form.file }}
+      </label>
+      {% if form.file.errors %}<div class="form-errors">{{ form.file.errors }}</div>{% endif %}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      <button class="button button-primary button-full" type="submit">Upload &amp; classify <span aria-hidden="true">→</span></button>
+    </form>
+    <div class="privacy-note"><span aria-hidden="true">⌑</span> Your posts are processed by your local classifier.</div>
+  </div>
+  <aside class="format-panel">
+    <div class="eyebrow">FILE FORMAT</div><h2>Simple, structured,<br>ready to scan.</h2>
+    <p>Each post needs its LinkedIn URL, then the post text between the markers.</p>
+    <pre class="format-example">https://linkedin.com/posts/...
+---POST---
+The post text goes here.
+It can span multiple lines.
+---END-POST---</pre>
+    <a class="download-link" href="{% url 'ingestion-example' %}"><span class="download-icon" aria-hidden="true">↓</span><span><strong>Download example file</strong><small>See the exact format we expect</small></span><span class="download-arrow" aria-hidden="true">↗</span></a>
+  </aside>
+</section>
+<script>
+  const fileInput = document.getElementById("{{ form.file.id_for_label }}");
+  const fileDrop = document.querySelector(".file-drop");
+  if (fileInput && fileDrop) {
+    fileInput.addEventListener("change", () => {
+      const name = fileInput.files && fileInput.files[0] ? fileInput.files[0].name : "";
+      const title = fileDrop.querySelector("strong");
+      const subtitle = fileDrop.querySelector("span:not(.file-symbol)");
+      if (name) { title.textContent = name; subtitle.textContent = "Ready to upload"; }
+    });
+  }
+</script>
+{% endblock %}

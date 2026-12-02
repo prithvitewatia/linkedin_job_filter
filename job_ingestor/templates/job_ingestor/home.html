@@ -1,0 +1,90 @@
+{% extends "job_ingestor/base.html" %}
+{% block title %}Relevant jobs · RoleRadar{% endblock %}
+{% block content %}
+{% if active_batch %}
+<div id="batch-refresh" data-status-url="{% url 'ingestion-batch-status' active_batch.pk %}" data-processed="{{ active_batch.processed_posts }}"></div>
+{% endif %}
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR JOB SEARCH, FILTERED</div>
+    <h1>Find the roles<br><span>worth your time.</span></h1>
+    <p>Relevant opportunities, surfaced from the posts you scan. Spend less time scrolling and more time applying.</p>
+    <a class="button button-primary" href="{% url 'ingestion-upload' %}">Scan for more jobs <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+    <div class="spark spark-a">✦</div><div class="spark spark-b">✧</div>
+    <div class="art-card">
+      <div class="art-card-top"><span class="art-dot"></span><span class="art-dot"></span><span class="art-dot"></span></div>
+      <div class="art-lines"><span></span><span></span><span></span></div>
+      <div class="art-match"><span class="match-check">✓</span><div><strong>Good match</strong><small>Backend engineering</small></div><b>92%</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="jobs-section">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">YOUR SHORTLIST</div>
+      <h2>Relevant job posts <span class="count-pill">{{ job_count }}</span></h2>
+      <p>Ranked by classification confidence, highest first.</p>
+    </div>
+    <a class="text-link" href="{% url 'ingestion-upload' %}">Scan new posts <span aria-hidden="true">↗</span></a>
+  </div>
+
+  {% if jobs %}
+    <div class="job-list">
+      {% for job in jobs %}
+      <article class="job-card">
+        <div class="job-card-main">
+          <div class="job-icon" aria-hidden="true">↗</div>
+          <div class="job-content">
+            <a class="job-title" href="{{ job.post.url }}" target="_blank" rel="noopener noreferrer">View LinkedIn job post <span aria-hidden="true">↗</span></a>
+            {% if job.roles %}
+            <div class="role-tags">{% for role in job.roles %}<span class="role-tag">{{ role }}</span>{% endfor %}</div>
+            {% else %}<span class="muted">Relevant opportunity</span>{% endif %}
+            {% if job.reason %}<p class="job-reason">{{ job.reason }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="confidence">
+          <div class="confidence-label"><span>Confidence</span><strong>{% widthratio job.confidence 1 100 %}%</strong></div>
+          <div class="confidence-track"><span style="width: {% widthratio job.confidence 1 100 %}%"></span></div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-illustration" aria-hidden="true"><span>⌕</span><i></i></div>
+      <h3>Your shortlist starts here</h3>
+      <p>Scan a few LinkedIn posts and RoleRadar will bring relevant opportunities into this space.</p>
+      <a class="button button-primary" href="{% url 'ingestion-upload' %}">Scan your first posts <span aria-hidden="true">→</span></a>
+    </div>
+  {% endif %}
+</section>
+{% if active_batch %}
+<script>
+(() => {
+  const tracker = document.getElementById("batch-refresh");
+  if (!tracker) return;
+  const statusUrl = tracker.dataset.statusUrl;
+  let lastProcessed = Number(tracker.dataset.processed || 0);
+  const refreshShortlist = async () => {
+    try {
+      const response = await fetch(statusUrl, { headers: { "Accept": "application/json" } });
+      if (!response.ok) return;
+      const batch = await response.json();
+      const processed = Number(batch.processed_posts || 0);
+      if (batch.status === "completed" || batch.status === "failed" || processed !== lastProcessed) {
+        window.location.reload();
+        return;
+      }
+    } catch (error) {
+      // Keep the dashboard available if a progress request temporarily fails.
+    }
+  };
+  window.setInterval(refreshShortlist, 2500);
+})();
+</script>
+{% endif %}
+{% endblock %}

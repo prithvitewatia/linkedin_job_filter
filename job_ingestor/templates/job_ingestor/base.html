@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>{% block title %}RoleRadar{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'job_ingestor/app.css' %}">
+</head>
+<body>
+  <div class="site-shell">
+    <header class="topbar">
+      <a class="brand" href="{% url 'home' %}" aria-label="RoleRadar home">
+        <span class="brand-mark" aria-hidden="true">r</span>
+        <span>RoleRadar</span>
+      </a>
+      <a class="topbar-link" href="{% url 'ingestion-upload' %}">Scan posts <span aria-hidden="true">↗</span></a>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+    <footer class="site-footer">
+      <span>Made for your next move.</span>
+      <span>Private, local-first job discovery</span>
+    </footer>
+  </div>
+</body>
+</html>

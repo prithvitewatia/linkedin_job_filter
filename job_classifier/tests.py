@@ -122,6 +122,9 @@ class ClassifyPostMockedTests(unittest.TestCase):
         self.assertEqual(kwargs["messages"][0]["content"], SYSTEM_PROMPT)
         self.assertIn(post, kwargs["messages"][1]["content"])
         self.assertIn("untrusted", kwargs["messages"][1]["content"].lower())
+        self.assertIn("Seniority is a separate fit consideration", SYSTEM_PROMPT)
+        self.assertIn("scalable systems", SYSTEM_PROMPT)
+        self.assertIn("Include the announced role titles", SYSTEM_PROMPT)
 
     @patch("job_classifier.job_classifier.chat")
     def test_rejects_empty_post_without_calling_ollama(self, mock_chat):
