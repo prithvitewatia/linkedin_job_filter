@@ -33,10 +33,10 @@
       const data = await response.json();
       const total = data.total_posts || 0, processed = data.processed_posts || 0;
       progressBar.style.width = (total ? Math.min(100, Math.round(processed * 100 / total)) : 8) + "%";
-      progressCount.textContent = total ? processed + " / " + total : "Reading file…";
+      progressCount.textContent = total ? processed + " / " + total + " processed · " + (data.imported_posts || 0) + " classified" : "Reading file…";
       if (data.status === "completed") {
         statusLabel.textContent = "Scan complete"; progressBar.style.width = "100%";
-        progressCount.textContent = data.imported_posts + " relevant posts saved";
+        progressCount.textContent = data.imported_posts + " classified · " + (data.duplicate_posts || 0) + " duplicates";
         copy.textContent = "Your scan is complete. Your updated shortlist is ready.";
       } else if (data.status === "failed") {
         statusLabel.textContent = "Scan needs attention";
