@@ -134,6 +134,19 @@ class DashboardViewTests(TestCase):
         self.assertEqual(list(response.context["jobs"]), [high, low])
         self.assertContains(response, "Relevant job posts")
 
+    def test_home_tracks_active_batch_for_shortlist_refresh(self):
+        batch = IngestionBatch.objects.create(
+            status=IngestionBatch.Status.PROCESSING,
+            total_posts=4,
+            processed_posts=1,
+        )
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["active_batch"], batch)
+        self.assertContains(response, f"/ingest/batches/{batch.pk}/status/")
+
     def test_example_file_is_downloadable(self):
         response = self.client.get("/ingest/example.txt")
         self.assertEqual(response.status_code, 200)
