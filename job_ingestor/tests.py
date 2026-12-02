@@ -48,6 +48,20 @@ another post
         with self.assertRaises(ValueError):
             normalize_linkedin_url("https://www.linkedin.com/in/person")
 
+    def test_linkedin_short_post_url_is_accepted(self):
+        self.assertEqual(
+            normalize_linkedin_url("https://lnkd.in/p/g9pAPeg5"),
+            "https://lnkd.in/p/g9pAPeg5",
+        )
+        self.assertEqual(
+            normalize_linkedin_url("https://lnkd.in/p/gY4ne7Fk?trk=feed"),
+            "https://lnkd.in/p/gY4ne7Fk",
+        )
+
+    def test_non_linkedin_short_url_rejected(self):
+        with self.assertRaises(ValueError):
+            normalize_linkedin_url("https://example.com/p/abc")
+
 
 class ProcessBatchTests(TestCase):
     def create_batch(self, content):
