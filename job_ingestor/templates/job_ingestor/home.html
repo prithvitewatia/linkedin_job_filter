@@ -1,5 +1,5 @@
 {% extends "job_ingestor/base.html" %}
-{% block title %}Relevant jobs · RoleRadar{% endblock %}
+{% block title %}Your job tracker · RoleRadar{% endblock %}
 {% block content %}
 {% if active_batch %}
 <div id="batch-refresh" data-status-url="{% url 'ingestion-batch-status' active_batch.pk %}" data-processed="{{ active_batch.processed_posts }}"></div>
@@ -25,42 +25,33 @@
 <section class="jobs-section">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">YOUR SHORTLIST</div>
-      <h2>Relevant job posts <span class="count-pill">{{ job_count }}</span></h2>
-      <p>Ranked by classification confidence, highest first.</p>
+      <div class="eyebrow">YOUR JOB SEARCH</div>
+      <h2>Job tracker</h2>
+      <p>Newest opportunities first, with the strongest matches prioritized when dates are equal.</p>
     </div>
     <a class="text-link" href="{% url 'ingestion-upload' %}">Scan new posts <span aria-hidden="true">↗</span></a>
   </div>
 
-  {% if jobs %}
-    <div class="job-list">
-      {% for job in jobs %}
-      <article class="job-card">
-        <div class="job-card-main">
-          <div class="job-icon" aria-hidden="true">↗</div>
-          <div class="job-content">
-            <a class="job-title" href="{{ job.post.url }}" target="_blank" rel="noopener noreferrer">View LinkedIn job post <span aria-hidden="true">↗</span></a>
-            {% if job.roles %}
-            <div class="role-tags">{% for role in job.roles %}<span class="role-tag">{{ role }}</span>{% endfor %}</div>
-            {% else %}<span class="muted">Relevant opportunity</span>{% endif %}
-            {% if job.reason %}<p class="job-reason">{{ job.reason }}</p>{% endif %}
-          </div>
-        </div>
-        <div class="confidence">
-          <div class="confidence-label"><span>Confidence</span><strong>{% widthratio job.confidence 1 100 %}%</strong></div>
-          <div class="confidence-track"><span style="width: {% widthratio job.confidence 1 100 %}%"></span></div>
-        </div>
-      </article>
-      {% endfor %}
-    </div>
-  {% else %}
-    <div class="empty-state">
-      <div class="empty-illustration" aria-hidden="true"><span>⌕</span><i></i></div>
-      <h3>Your shortlist starts here</h3>
-      <p>Scan a few LinkedIn posts and RoleRadar will bring relevant opportunities into this space.</p>
-      <a class="button button-primary" href="{% url 'ingestion-upload' %}">Scan your first posts <span aria-hidden="true">→</span></a>
-    </div>
-  {% endif %}
+  <section class="job-stage">
+    <div class="stage-heading"><div><span class="stage-indicator stage-new"></span><h3>New</h3><span class="count-pill">{{ new_count }}</span></div><p>Not reviewed yet</p></div>
+    {% if new_jobs %}
+      <div class="job-list">{% for job in new_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="new" %}{% endfor %}</div>
+    {% else %}<div class="stage-empty">No new jobs right now. Scan more posts to find opportunities.</div>{% endif %}
+  </section>
+
+  <section class="job-stage">
+    <div class="stage-heading"><div><span class="stage-indicator stage-seen"></span><h3>Seen</h3><span class="count-pill">{{ seen_count }}</span></div><p>Reviewed · mark applied when you submit an application</p></div>
+    {% if seen_jobs %}
+      <div class="job-list">{% for job in seen_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="seen" %}{% endfor %}</div>
+    {% else %}<div class="stage-empty">Jobs you open will appear here.</div>{% endif %}
+  </section>
+
+  <section class="job-stage">
+    <div class="stage-heading"><div><span class="stage-indicator stage-applied"></span><h3>Applied</h3><span class="count-pill">{{ applied_count }}</span></div><p>Applications you've submitted</p></div>
+    {% if applied_jobs %}
+      <div class="job-list">{% for job in applied_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="applied" %}{% endfor %}</div>
+    {% else %}<div class="stage-empty">Jobs marked as applied will be tracked here.</div>{% endif %}
+  </section>
 </section>
 {% if active_batch %}
 <script>
@@ -79,9 +70,7 @@
         window.location.reload();
         return;
       }
-    } catch (error) {
-      // Keep the dashboard available if a progress request temporarily fails.
-    }
+    } catch (error) {}
   };
   window.setInterval(refreshShortlist, 2500);
 })();
