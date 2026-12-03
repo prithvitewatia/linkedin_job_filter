@@ -1,0 +1,44 @@
+<article class="job-card">
+  <div class="job-card-main">
+    <div class="job-icon" aria-hidden="true">{% if stage == "applied" %}✓{% elif stage == "seen" %}◉{% else %}↗{% endif %}</div>
+    <div class="job-content">
+      {% if stage == "new" %}
+      <form class="open-job-form" method="post" action="{% url 'job-mark-seen' job.post.pk %}" target="_blank">
+        {% csrf_token %}
+        <button class="job-title job-open-button" type="submit">View LinkedIn job post <span aria-hidden="true">↗</span></button>
+      </form>
+      {% else %}
+      <a class="job-title" href="{{ job.post.url }}" target="_blank" rel="noopener noreferrer">View LinkedIn job post <span aria-hidden="true">↗</span></a>
+      {% endif %}
+      {% if job.roles %}
+      <div class="role-tags">{% for role in job.roles %}<span class="role-tag">{{ role }}</span>{% endfor %}</div>
+      {% else %}<span class="muted">Relevant opportunity</span>{% endif %}
+      {% if job.reason %}<p class="job-reason">{{ job.reason }}</p>{% endif %}
+      <div class="job-card-meta">
+        <span>Added {{ job.post.created_at|date:"M j, Y" }}</span>
+        {% if stage == "seen" and job.post.seen_at %}<span>Seen {{ job.post.seen_at|date:"M j, Y" }}</span>{% endif %}
+        {% if stage == "applied" and job.post.applied_at %}<span>Applied {{ job.post.applied_at|date:"M j, Y" }}</span>{% endif %}
+      </div>
+      {% if stage == "seen" %}
+      <form class="applied-form" method="post" action="{% url 'job-mark-applied' job.post.pk %}">
+        {% csrf_token %}
+        <button class="button button-applied" type="submit">✓ Mark as applied</button>
+      </form>
+      {% elif stage == "applied" %}
+      <span class="applied-label">✓ Application tracked</span>
+      {% endif %}
+      <details class="notes-panel" {% if job.post.notes %}open{% endif %}>
+        <summary>{% if job.post.notes %}Edit note{% else %}Add a note{% endif %}</summary>
+        <form method="post" action="{% url 'job-update-notes' job.post.pk %}" class="notes-form">
+          {% csrf_token %}
+          <textarea name="notes" rows="2" placeholder="Add a reminder, contact name, salary details, or follow-up...">{{ job.post.notes }}</textarea>
+          <button class="button button-note" type="submit">Save note</button>
+        </form>
+      </details>
+    </div>
+  </div>
+  <div class="confidence">
+    <div class="confidence-label"><span>Confidence</span><strong>{% widthratio job.confidence 1 100 %}%</strong></div>
+    <div class="confidence-track"><span style="width: {% widthratio job.confidence 1 100 %}%"></span></div>
+  </div>
+</article>
