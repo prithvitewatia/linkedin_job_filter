@@ -11,6 +11,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - roleradar_data:/data
     command: >
@@ -35,6 +37,8 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
     ports:
       - "127.0.0.1:8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - roleradar_data:/data
     command: >
@@ -57,6 +61,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - roleradar_data:/data
     command: celery -A linkedin_job_filter worker --loglevel=info
