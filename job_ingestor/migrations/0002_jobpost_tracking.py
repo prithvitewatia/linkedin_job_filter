@@ -34,4 +34,3 @@ class Migration(migrations.Migration):
             index=models.Index(fields=["status", "-created_at"], name="jobpost_status_created_idx"),
         ),
     ]
-}
