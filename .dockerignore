@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local application state and secrets
+.env
+.env.*
+!.env.example
+db.sqlite3*
+media/
+staticfiles/
+
+# Tooling and VCS
+.git/
+.github/
+.ruff_cache/
+.pytest_cache/
+.coverage
