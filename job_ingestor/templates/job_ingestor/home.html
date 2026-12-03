@@ -32,6 +32,7 @@
     <a class="text-link" href="{% url 'ingestion-upload' %}">Scan new posts <span aria-hidden="true">↗</span></a>
   </div>
 
+  <div class="job-stages-grid">
   <section class="job-stage">
     <div class="stage-heading"><div><span class="stage-indicator stage-new"></span><h3>New</h3><span class="count-pill">{{ new_count }}</span></div><p>Not reviewed yet</p></div>
     {% if new_jobs %}
@@ -52,6 +53,7 @@
       <div class="job-list">{% for job in applied_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="applied" %}{% endfor %}</div>
     {% else %}<div class="stage-empty">Jobs marked as applied will be tracked here.</div>{% endif %}
   </section>
+  </div>
 </section>
 <script>
 document.addEventListener("submit", async (event) => {
