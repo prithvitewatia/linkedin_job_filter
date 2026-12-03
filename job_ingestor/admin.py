@@ -1,5 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from .models import IngestionBatch, IngestionSource, JobPost
+from .tasks import poll_ats_source
 
 
 @admin.register(IngestionBatch)
@@ -14,6 +15,18 @@ class IngestionSourceAdmin(admin.ModelAdmin):
     list_filter = ("provider", "is_active")
     search_fields = ("name", "board_slug")
     readonly_fields = ("last_checked_at", "last_success_at", "last_error")
+    actions = ("poll_selected_sources",)
+
+    @admin.action(description="Poll selected ATS sources now")
+    def poll_selected_sources(self, request, queryset):
+        count = 0
+        for source in queryset.filter(is_active=True):
+            poll_ats_source.delay(source.pk)
+            count += 1
+        self.message_user(
+            request, f"Queued polling for {count} active source(s).",
+            level=messages.SUCCESS,
+        )
 
 
 @admin.register(JobPost)
