@@ -1,0 +1,79 @@
+services:
+  migrate:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      DATABASE_PATH: /data/db.sqlite3
+      MEDIA_ROOT: /data/media
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    volumes:
+      - roleradar_data:/data
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      DATABASE_PATH: /data/db.sqlite3
+      MEDIA_ROOT: /data/media
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - roleradar_data:/data
+    command: >
+      gunicorn linkedin_job_filter.wsgi:application
+      --bind=0.0.0.0:8000 --workers=2 --timeout=120
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      DATABASE_PATH: /data/db.sqlite3
+      MEDIA_ROOT: /data/media
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    volumes:
+      - roleradar_data:/data
+    command: celery -A linkedin_job_filter worker --loglevel=info
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  roleradar_data:
