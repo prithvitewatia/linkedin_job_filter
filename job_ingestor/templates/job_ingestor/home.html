@@ -53,6 +53,29 @@
     {% else %}<div class="stage-empty">Jobs marked as applied will be tracked here.</div>{% endif %}
   </section>
 </section>
+<script>
+document.addEventListener("submit", async (event) => {
+  const form = event.target.closest(".open-job-form");
+  if (!form) return;
+  const jobTab = window.open("about:blank", "_blank");
+  if (!jobTab) return;
+  event.preventDefault();
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      headers: { "X-Requested-With": "XMLHttpRequest" }
+    });
+    if (!response.ok) throw new Error("Could not update job status");
+    const result = await response.json();
+    jobTab.location.href = result.url;
+    window.location.reload();
+  } catch (error) {
+    jobTab.close();
+    form.submit();
+  }
+});
+</script>
 {% if active_batch %}
 <script>
 (() => {
