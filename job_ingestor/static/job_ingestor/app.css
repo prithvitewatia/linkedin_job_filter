@@ -144,3 +144,18 @@ h1,h2,h3,p{margin-top:0}
 .button-note{background:#f0efff;color:#625bd3}
 .button-note:hover{background:#e7e5ff}
 @media(max-width:760px){.stage-heading{align-items:flex-start;flex-direction:column;gap:6px}.stage-heading h3{font-size:17px}.job-card{flex-direction:column}.confidence{width:100%;flex-basis:auto;padding-left:45px}}
+
+/* Keep the three tracking stages visible as a side-by-side board. */
+.job-stages-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:18px}
+.job-stage{min-width:0;margin-top:0;padding:19px 15px 16px;background:#fff;border:1px solid #eaedf4;border-radius:18px}
+.stage-heading{align-items:flex-start;flex-direction:column;gap:9px;min-height:58px}
+.stage-heading>div{flex-wrap:wrap}
+.stage-heading>p{padding-left:19px;line-height:1.45}
+.job-stage .job-card{display:block;padding:16px 13px}
+.job-stage .job-card-main{width:100%;gap:10px}
+.job-stage .job-icon{flex-basis:32px;height:32px}
+.job-stage .job-title{font-size:13px}
+.job-stage .confidence{width:100%;padding:12px 0 0;flex-basis:auto}
+.job-stage .stage-empty{min-height:100px;padding:17px 13px;line-height:1.6}
+@media(max-width:900px){.job-stages-grid{grid-template-columns:1fr;gap:16px}.job-stage{padding:19px}.stage-heading{min-height:0}.stage-heading>p{padding-left:19px}.job-stage .job-card{display:flex;align-items:flex-start;padding:18px}.job-stage .job-card-main{width:auto;flex:1}.job-stage .confidence{width:150px;padding:0;flex:0 0 150px}}
+@media(max-width:460px){.job-stage .job-card{flex-direction:column}.job-stage .confidence{width:100%;flex:0 0 auto;padding-left:42px}}
