@@ -19,29 +19,7 @@ services:
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput"
     depends_on:
-      beat:
-    build:
-      context: .
-    env_file:
-      - .env
-    environment:
-      DATA_DIR: /data
-      DATABASE_PATH: /data/db.sqlite3
-      MEDIA_ROOT: /data/media
-      REDIS_URL: redis://redis:6379/0
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - roleradar_data:/data
-    command: celery -A linkedin_job_filter beat --loglevel=info
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    restart: unless-stopped
-
-  redis:
+      redis:
         condition: service_healthy
     restart: "no"
 
@@ -88,6 +66,28 @@ services:
     volumes:
       - roleradar_data:/data
     command: celery -A linkedin_job_filter worker --loglevel=info
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  beat:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      DATABASE_PATH: /data/db.sqlite3
+      MEDIA_ROOT: /data/media
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - roleradar_data:/data
+    command: celery -A linkedin_job_filter beat --loglevel=info
     depends_on:
       migrate:
         condition: service_completed_successfully
