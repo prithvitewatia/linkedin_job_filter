@@ -39,6 +39,8 @@ def mark_job_seen(request, job_id):
         post.status = JobPost.Status.SEEN
         post.seen_at = timezone.now()
         post.save(update_fields=["status", "seen_at"])
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return JsonResponse({"url": post.url})
     return redirect(post.url)
 
 
