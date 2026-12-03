@@ -15,8 +15,14 @@ SECRET_KEY = os.getenv(
     "local-development-only-change-this-secret-key",
 )
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() in {"1", "true", "yes", "on"}
-if not DEBUG and SECRET_KEY == "local-development-only-change-this-secret-key":
-    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique secret when DJANGO_DEBUG is false.")
+if not DEBUG and SECRET_KEY in {
+    "",
+    "local-development-only-change-this-secret-key",
+    "replace-this-with-a-random-secret",
+}:
+    raise ImproperlyConfigured(
+        "Set DJANGO_SECRET_KEY to a unique secret when DJANGO_DEBUG is false."
+    )
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
