@@ -22,13 +22,26 @@ class IngestionBatch(models.Model):
 
 
 class JobPost(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        SEEN = "seen", "Seen"
+        APPLIED = "applied", "Applied"
+
     url = models.URLField(max_length=2048, unique=True)
     text = models.TextField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW)
+    notes = models.TextField(blank=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
+    applied_at = models.DateTimeField(null=True, blank=True)
     source_batch = models.ForeignKey(
         IngestionBatch, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="job_posts",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="jobpost_status_created_idx")]
 
     def __str__(self):
         return self.url

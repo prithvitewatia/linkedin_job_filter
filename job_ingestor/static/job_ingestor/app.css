@@ -111,3 +111,64 @@ h1,h2,h3,p{margin-top:0}
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @media(max-width:760px){.site-shell{padding:0 18px}.topbar{height:70px}.hero{min-height:auto;padding:38px 25px 35px;border-radius:0 0 23px 23px}.hero-art{display:none}.hero h1{font-size:44px}.jobs-section{padding:42px 0 55px}.section-heading{align-items:flex-start}.section-heading h2{font-size:21px}.section-heading .text-link{display:none}.job-card{align-items:flex-start;padding:18px;gap:16px}.job-card-main{gap:11px}.job-icon{flex-basis:34px;height:34px;border-radius:10px}.job-title{font-size:14px}.confidence{flex-basis:94px}.confidence-label{font-size:10px}.confidence-label strong{font-size:11px}.page-intro{padding:28px 0 22px}.page-intro h1{font-size:40px}.upload-layout{grid-template-columns:1fr;gap:15px}.upload-panel,.format-panel{padding:22px}.processing-card{padding:32px 23px}.processing-card h1{font-size:34px}.site-footer{font-size:10px}}
 @media(max-width:460px){.job-card{flex-direction:column}.confidence{width:100%;flex-basis:auto;padding-left:45px}.hero h1{font-size:39px}.site-footer{flex-direction:column;gap:6px}}
+
+/* Job tracking workflow */
+.job-stage{margin-top:34px}
+.stage-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:14px}
+.stage-heading>div{display:flex;align-items:center;gap:10px}
+.stage-heading h3{font:800 19px Manrope,sans-serif;margin:0;letter-spacing:-.4px}
+.stage-heading>p{font-size:11px;color:#929bb0;margin:0}
+.stage-indicator{width:9px;height:9px;border-radius:50%;display:inline-block}
+.stage-new{background:#796fe4;box-shadow:0 0 0 4px #efedff}
+.stage-seen{background:#e5a94c;box-shadow:0 0 0 4px #fff5e4}
+.stage-applied{background:#35ae83;box-shadow:0 0 0 4px #e4f8ef}
+.stage-empty{padding:22px 24px;background:rgba(255,255,255,.72);border:1px dashed #dfe3ee;border-radius:15px;color:#929bb0;font-size:12px}
+.job-card{align-items:flex-start}
+.job-card-meta{display:flex;flex-wrap:wrap;gap:13px;margin-top:10px;color:#9aa3b5;font-size:10px}
+.open-job-form{margin:0}
+.job-open-button{padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left}
+.job-open-button:hover{color:var(--purple)}
+.applied-form{margin-top:13px}
+.button-applied,.button-note{padding:9px 13px;border-radius:9px;font-size:11px;gap:7px}
+.button-applied{background:#e5f7ef;color:#168765}
+.button-applied:hover{background:#d5f1e5}
+.applied-label{display:inline-block;margin-top:13px;color:#168765;font-size:11px;font-weight:700}
+.notes-panel{margin-top:13px;max-width:540px}
+.notes-panel summary{color:#625bd3;font-size:11px;font-weight:700;cursor:pointer;list-style:none}
+.notes-panel summary::-webkit-details-marker{display:none}
+.notes-panel summary:before{content:"＋";margin-right:6px}
+.notes-panel[open] summary:before{content:"−"}
+.notes-form{display:grid;justify-items:start;gap:8px;margin-top:9px}
+.notes-form textarea{width:min(100%,520px);min-height:58px;padding:10px 12px;border:1px solid #e4e7f0;border-radius:10px;background:#fbfcff;color:var(--ink);font:12px/1.5 "DM Sans",sans-serif;resize:vertical}
+.notes-form textarea:focus{outline:2px solid #dcd9ff;border-color:#aaa4f1}
+.button-note{background:#f0efff;color:#625bd3}
+.button-note:hover{background:#e7e5ff}
+@media(max-width:760px){.stage-heading{align-items:flex-start;flex-direction:column;gap:6px}.stage-heading h3{font-size:17px}.job-card{flex-direction:column}.confidence{width:100%;flex-basis:auto;padding-left:45px}}
+
+/* Keep the three tracking stages visible as a side-by-side board. */
+.job-stages-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:18px}
+.job-stage{min-width:0;margin-top:0;padding:19px 15px 16px;background:#fff;border:1px solid #eaedf4;border-radius:18px}
+.stage-heading{align-items:flex-start;flex-direction:column;gap:9px;min-height:58px}
+.stage-heading>div{flex-wrap:wrap}
+.stage-heading>p{padding-left:19px;line-height:1.45}
+.job-stage .job-card{display:block;padding:16px 13px}
+.job-stage .job-card-main{width:100%;gap:10px}
+.job-stage .job-icon{flex-basis:32px;height:32px}
+.job-stage .job-title{font-size:13px}
+.job-stage .confidence{width:100%;padding:12px 0 0;flex-basis:auto}
+.job-stage .stage-empty{min-height:100px;padding:17px 13px;line-height:1.6}
+@media(max-width:900px){.job-stages-grid{grid-template-columns:1fr;gap:16px}.job-stage{padding:19px}.stage-heading{min-height:0}.stage-heading>p{padding-left:19px}.job-stage .job-card{display:flex;align-items:flex-start;padding:18px}.job-stage .job-card-main{width:auto;flex:1}.job-stage .confidence{width:150px;padding:0;flex:0 0 150px}}
+@media(max-width:460px){.job-stage .job-card{flex-direction:column}.job-stage .confidence{width:100%;flex:0 0 auto;padding-left:42px}}
+
+
+/* Simple status tabs: show one job list at a time. */
+.job-stage-tabs{display:flex;align-items:center;gap:8px;margin:0 0 18px;padding:6px;background:#eeeff6;border:1px solid #e7eaf2;border-radius:13px;width:fit-content;max-width:100%}
+.job-stage-tab{display:inline-flex;align-items:center;gap:9px;padding:10px 15px;border:0;border-radius:9px;background:transparent;color:#77829a;font:700 13px "DM Sans",sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+.job-stage-tab:hover{color:var(--ink);background:rgba(255,255,255,.65)}
+.job-stage-tab.is-active{background:#fff;color:var(--ink);box-shadow:0 2px 7px rgba(35,47,89,.08)}
+.job-stage-tab .count-pill{margin-left:1px}
+.job-stage-panel[hidden]{display:none!important}
+.job-stage-panel{min-width:0}
+.job-stage-panel .job-list{grid-template-columns:1fr}
+.job-stage-panel .stage-empty{padding:28px 24px;background:#fff}
+@media(max-width:460px){.job-stage-tabs{width:100%;gap:3px}.job-stage-tab{flex:1;justify-content:center;padding:10px 7px;gap:5px;font-size:12px}.job-stage-tab .count-pill{min-width:23px;height:23px;padding:0 6px}}

@@ -137,16 +137,45 @@ class DashboardViewTests(TestCase):
             reason="Python and Django experience",
         )
 
-    def test_home_shows_relevant_hiring_posts_by_confidence(self):
-        low = self.create_classification("https://www.linkedin.com/posts/low", 0.65)
-        high = self.create_classification("https://www.linkedin.com/posts/high", 0.92)
+    def test_home_groups_relevant_jobs_by_status_and_latest_first(self):
+        older = self.create_classification("https://www.linkedin.com/posts/older", 0.99)
+        newer = self.create_classification("https://www.linkedin.com/posts/newer", 0.65)
         self.create_classification("https://www.linkedin.com/posts/irrelevant", 0.99, relevant=False)
-        self.create_classification("https://www.linkedin.com/posts/not-hiring", 0.98, hiring=False)
-
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(list(response.context["jobs"]), [high, low])
-        self.assertContains(response, "Relevant job posts")
+        self.assertEqual(list(response.context["new_jobs"]), [newer, older])
+        self.assertContains(response, "Job tracker")
+        self.assertContains(response, "New")
+        self.assertContains(response, "Seen")
+        self.assertContains(response, "Applied")
+
+    def test_opening_new_job_marks_it_seen_and_redirects_to_linkedin(self):
+        classification = self.create_classification("https://www.linkedin.com/posts/seen", 0.9)
+        response = self.client.post(f"/ingest/jobs/{classification.post_id}/seen/")
+        classification.post.refresh_from_db()
+        self.assertEqual(classification.post.status, JobPost.Status.SEEN)
+        self.assertIsNotNone(classification.post.seen_at)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], classification.post.url)
+
+    def test_marking_seen_job_as_applied(self):
+        classification = self.create_classification("https://www.linkedin.com/posts/applied", 0.9)
+        response = self.client.post(f"/ingest/jobs/{classification.post_id}/applied/")
+        classification.post.refresh_from_db()
+        self.assertEqual(classification.post.status, JobPost.Status.APPLIED)
+        self.assertIsNotNone(classification.post.applied_at)
+        self.assertIsNotNone(classification.post.seen_at)
+        self.assertRedirects(response, "/")
+
+    def test_job_notes_can_be_saved(self):
+        classification = self.create_classification("https://www.linkedin.com/posts/notes", 0.9)
+        response = self.client.post(
+            f"/ingest/jobs/{classification.post_id}/notes/",
+            {"notes": "Follow up with recruiter next week"},
+        )
+        classification.post.refresh_from_db()
+        self.assertEqual(classification.post.notes, "Follow up with recruiter next week")
+        self.assertRedirects(response, "/")
 
     def test_home_tracks_active_batch_for_shortlist_refresh(self):
         batch = IngestionBatch.objects.create(
@@ -154,9 +183,7 @@ class DashboardViewTests(TestCase):
             total_posts=4,
             processed_posts=1,
         )
-
         response = self.client.get("/")
-
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["active_batch"], batch)
         self.assertContains(response, f"/ingest/batches/{batch.pk}/status/")
