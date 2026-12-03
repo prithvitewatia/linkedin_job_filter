@@ -128,3 +128,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Email remains local-only until an external email provider is configured.
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Poll configured public ATS job boards every six hours.
+CELERY_BEAT_SCHEDULE = {
+    "poll-ats-sources-every-six-hours": {
+        "task": "job_ingestor.tasks.schedule_ats_polling",
+        "schedule": 6 * 60 * 60,
+    },
+}
