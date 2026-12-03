@@ -53,13 +53,26 @@ def _canonical_job_url(url):
 @shared_task
 def classify_job_post(post_id):
     """Classify one persisted job independently of source polling."""
-    post = JobPost.objects.get(pk=post_id)
-    if Classification.objects.filter(post=post).exists():
-        return {"status": "already_classified", "post_id": post_id}
-    result = classify_post(post.text)
-    _save_classification(post, result)
-    return {"status": "classified", "post_id": post_id,
-            "is_preferred": result.is_preferred}
+    client = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
+    lock_key = f"roleradar:classify:{post_id}"
+    lock_value = uuid.uuid4().hex
+    acquired = bool(client.set(lock_key, lock_value, nx=True, ex=1800))
+    if not acquired:
+        return {"status": "already_processing", "post_id": post_id}
+    try:
+        post = JobPost.objects.get(pk=post_id)
+        if Classification.objects.filter(post=post).exists():
+            return {"status": "already_classified", "post_id": post_id}
+        result = classify_post(post.text)
+        _save_classification(post, result)
+        return {"status": "classified", "post_id": post_id,
+                "is_preferred": result.is_preferred}
+    finally:
+        client.eval(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            "return redis.call('del', KEYS[1]) else return 0 end",
+            1, lock_key, lock_value,
+        )
 
 
 @shared_task
@@ -79,6 +92,7 @@ def poll_ats_source(source_id):
     created_count = 0
     updated_count = 0
     unchanged_count = 0
+    queued_post_ids = set()
     try:
         source.last_checked_at = timezone.now()
         source.last_error = ""
@@ -129,6 +143,9 @@ def poll_ats_source(source_id):
                 if post.external_id != item.external_id and item.external_id:
                     post.external_id = item.external_id
                     fields.append("external_id")
+                if post.url != url and not JobPost.objects.filter(url=url).exclude(pk=post.pk).exists():
+                    post.url = url
+                    fields.append("url")
                 post.last_seen_at = timezone.now()
                 post.is_active = True
                 fields.extend(["last_seen_at", "is_active"])
@@ -139,8 +156,9 @@ def poll_ats_source(source_id):
                 else:
                     unchanged_count += 1
 
-            if not Classification.objects.filter(post=post).exists():
+            if post.pk not in queued_post_ids and not Classification.objects.filter(post=post).exists():
                 classify_job_post.delay(post.pk)
+                queued_post_ids.add(post.pk)
 
         source.last_success_at = timezone.now()
         source.last_error = ""
