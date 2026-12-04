@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from django.test import SimpleTestCase, TestCase
 
@@ -11,61 +12,120 @@ from job_ingestor.tasks import _canonical_job_url, poll_ats_source
 
 class ATSAdapterTests(SimpleTestCase):
     @patch("job_ingestor.ats._fetch_json")
-    def test_greenhouse_normalizes_job_description_and_metadata(self, fetch_json):
-        fetch_json.return_value = {
-            "jobs": [{
-                "id": 123,
-                "title": "Backend Engineer",
+    def test_greenhouse_filters_by_department_id_and_normalizes_metadata(self, fetch_json):
+        fetch_json.return_value = {"jobs": [
+            {
+                "id": 123, "title": "Backend Engineer",
                 "location": {"name": "Remote, India"},
                 "absolute_url": "https://boards.greenhouse.io/acme/jobs/123",
                 "content": "<h2>About</h2><p>Build APIs</p>",
-            }]
-        }
+                "departments": [{"id": 18, "name": "Engineering"}],
+                "offices": [],
+            },
+            {
+                "id": 456, "title": "Sales Manager",
+                "location": {"name": "Remote"},
+                "absolute_url": "https://boards.greenhouse.io/acme/jobs/456",
+                "content": "<p>Sell products</p>",
+                "departments": [{"id": 19, "name": "Sales"}],
+                "offices": [],
+            },
+        ]}
         source = SimpleNamespace(
-            provider="greenhouse", board_slug="acme", name="Acme"
+            provider="greenhouse", board_slug="acme", name="Acme",
+            extra_filter_fields={"department_ids": ["18"]},
         )
         jobs = fetch_jobs(source)
-        self.assertEqual(len(jobs), 1)
-        self.assertEqual(jobs[0].external_id, "123")
-        self.assertEqual(jobs[0].company, "Acme")
-        self.assertEqual(jobs[0].location, "Remote, India")
+        self.assertEqual([job.external_id for job in jobs], ["123"])
         self.assertIn("Build APIs", jobs[0].description)
+        self.assertEqual(jobs[0].extra_info["departments"][0]["name"], "Engineering")
 
     @patch("job_ingestor.ats._fetch_json")
-    def test_lever_normalizes_bare_array_response(self, fetch_json):
+    def test_greenhouse_filters_by_department_name(self, fetch_json):
+        fetch_json.return_value = {"jobs": [
+            {"id": 1, "title": "Engineer", "location": {"name": "Remote"},
+             "absolute_url": "https://example.com/1", "content": "<p>Build</p>",
+             "departments": [{"id": 1, "name": "Engineering"}]},
+            {"id": 2, "title": "Recruiter", "location": {"name": "Remote"},
+             "absolute_url": "https://example.com/2", "content": "<p>Hire</p>",
+             "departments": [{"id": 2, "name": "People"}]},
+        ]}
+        source = SimpleNamespace(
+            provider="greenhouse", board_slug="acme", name="Acme",
+            extra_filter_fields={"department_names": ["engineering"]},
+        )
+        self.assertEqual([job.external_id for job in fetch_jobs(source)], ["1"])
+
+    @patch("job_ingestor.ats._fetch_json")
+    def test_lever_sends_native_team_and_department_filters(self, fetch_json):
         fetch_json.return_value = [{
-            "id": "abc",
-            "text": "Platform Engineer",
-            "categories": {"location": "Bengaluru"},
+            "id": "abc", "text": "Platform Engineer",
+            "categories": {"location": "Bengaluru", "team": "Engineering"},
             "hostedUrl": "https://jobs.lever.co/acme/abc",
             "descriptionPlain": "Operate Kubernetes platforms",
         }]
-        source = SimpleNamespace(provider="lever", board_slug="acme", name="Acme")
+        source = SimpleNamespace(
+            provider="lever", board_slug="acme", name="Acme",
+            extra_filter_fields={"team": ["Engineering", "Platform"],
+                                 "department": "Technology"},
+        )
         jobs = fetch_jobs(source)
         self.assertEqual(jobs[0].title, "Platform Engineer")
-        self.assertEqual(jobs[0].description, "Operate Kubernetes platforms")
+        params = parse_qs(urlsplit(fetch_json.call_args.args[0]).query)
+        self.assertEqual(params["team"], ["Engineering", "Platform"])
+        self.assertEqual(params["department"], ["Technology"])
 
     @patch("job_ingestor.ats._fetch_json")
-    def test_ashby_skips_unlisted_jobs(self, fetch_json):
+    def test_ashby_filters_locally_by_department_and_team(self, fetch_json):
         fetch_json.return_value = {"jobs": [
-            {
-                "id": "1", "title": "Backend Engineer", "location": "Remote",
-                "jobUrl": "https://jobs.ashbyhq.com/acme/1",
-                "descriptionPlain": "Build backend services", "isListed": True,
-            },
-            {
-                "id": "2", "title": "Private role", "location": "Remote",
-                "jobUrl": "https://jobs.ashbyhq.com/acme/2",
-                "descriptionPlain": "Not publicly listed", "isListed": False,
-            },
+            {"id": "1", "title": "Backend Engineer", "department": "Engineering",
+             "team": "Platform", "location": "Remote",
+             "jobUrl": "https://jobs.ashbyhq.com/acme/1",
+             "descriptionPlain": "Build services", "isListed": True,
+             "isRemote": True, "workplaceType": "Remote"},
+            {"id": "2", "title": "Account Executive", "department": "Sales",
+             "team": "Sales", "location": "Remote",
+             "jobUrl": "https://jobs.ashbyhq.com/acme/2",
+             "descriptionPlain": "Sell products", "isListed": True},
+            {"id": "3", "title": "Unlisted Engineer", "department": "Engineering",
+             "team": "Platform", "location": "Remote",
+             "jobUrl": "https://jobs.ashbyhq.com/acme/3",
+             "descriptionPlain": "Private role", "isListed": False},
         ]}
-        source = SimpleNamespace(provider="ashby", board_slug="acme", name="Acme")
+        source = SimpleNamespace(
+            provider="ashby", board_slug="acme", name="Acme",
+            extra_filter_fields={"department": "Engineering", "team": "Platform"},
+        )
         jobs = fetch_jobs(source)
-        self.assertEqual(len(jobs), 1)
-        self.assertEqual(jobs[0].external_id, "1")
+        self.assertEqual([job.external_id for job in jobs], ["1"])
+        self.assertTrue(jobs[0].extra_info["isRemote"])
+        # The public endpoint is called without pretending departmentId is supported.
+        self.assertEqual(fetch_json.call_args.args[0],
+                         "https://api.ashbyhq.com/posting-api/job-board/acme")
 
-    def test_html_to_text_removes_markup(self):
-        self.assertIn("Build APIs", html_to_text("<p>Build APIs</p>"))
+    @patch("job_ingestor.ats._fetch_json")
+    def test_ashby_does_not_treat_department_id_as_public_api_filter(self, fetch_json):
+        fetch_json.return_value = {"jobs": [
+            {"id": "1", "title": "Engineer", "department": "Engineering",
+             "team": "Platform", "location": "Remote",
+             "jobUrl": "https://jobs.ashbyhq.com/acme/1",
+             "descriptionPlain": "Build", "isListed": True},
+            {"id": "2", "title": "Sales", "department": "Sales",
+             "team": "Sales", "location": "Remote",
+             "jobUrl": "https://jobs.ashbyhq.com/acme/2",
+             "descriptionPlain": "Sell", "isListed": True},
+        ]}
+        source = SimpleNamespace(
+            provider="ashby", board_slug="acme", name="Acme",
+            extra_filter_fields={"department": "Engineering"},
+        )
+        self.assertEqual([job.external_id for job in fetch_jobs(source)], ["1"])
+
+    def test_html_to_text_preserves_block_boundaries(self):
+        self.assertEqual(
+            html_to_text("<h2>About</h2><p>Build APIs</p><p>Own services</p>"),
+            "About\nBuild APIs\nOwn services",
+        )
 
     def test_canonical_url_removes_tracking_parameters_and_fragment(self):
         self.assertEqual(
