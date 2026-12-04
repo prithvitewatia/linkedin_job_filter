@@ -202,3 +202,54 @@ RUN_OLLAMA_TESTS=1 uv run python manage.py test job_classifier.tests_live -v 2
 ```
 
 Set `OLLAMA_MODEL` to test another model. The live tests are behavioral checks, not deterministic unit tests, so review reasons and confidence when a case fails.
+
+### Filter jobs before classification
+
+Use the **Extra filter fields** JSON field on an Ingestion source. Values are
+provider-specific:
+
+**Greenhouse** filters against department and office metadata returned with
+each job (the public jobs endpoint does not accept a department query filter):
+
+```json
+{
+  "department_ids": ["18"],
+  "department_names": ["Engineering"],
+  "office_ids": ["123"],
+  "office_names": ["India"]
+}
+```
+
+Use IDs or names as needed; omit keys you do not need. When both an ID and
+name filter are supplied for the same dimension, both must match.
+
+**Lever** passes its documented filters to the postings API. Multiple values
+are supported and are treated as OR within each field:
+
+```json
+{
+  "team": ["Engineering", "Platform"],
+  "department": ["Technology"],
+  "location": ["India"],
+  "commitment": ["Full-time"],
+  "level": ["Mid-level"]
+}
+```
+
+**Ashby**'s public job-board API does not expose the `departmentId` query
+parameter used by some careers-page URLs. RoleRadar fetches the public board
+and filters locally using the department/team/location names in each job:
+
+```json
+{
+  "department": ["Engineering"],
+  "team": ["Platform"],
+  "location": ["India"]
+}
+```
+
+Ashby filtering is case-insensitive and matches exact values. For a careers
+page URL such as `https://jobs.ashbyhq.com/weave?departmentId=...`, keep
+`weave` as the board slug and configure the corresponding department name
+(e.g. `Engineering`) in **Extra filter fields**. The UUID from the page URL
+cannot be assumed to be a public API filter or a department name.
