@@ -5,6 +5,7 @@ These adapters only read published job-board data; they never submit application
 from dataclasses import dataclass
 from html.parser import HTMLParser
 import json
+from typing import Optional
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -18,6 +19,7 @@ class NormalizedJob:
     location: str
     url: str
     description: str
+    extra_info: Optional[dict]
 
 
 class _HTMLTextParser(HTMLParser):
@@ -116,6 +118,9 @@ def _lever(source):
 
 def _ashby(source):
     url = f"https://api.ashbyhq.com/posting-api/job-board/{source.board_slug}"
+    filter_options = source.extra_filter_fields
+    if filter_options:
+        url = f"{url}?{urlencode(filter_options)}"
     payload = _fetch_json(url)
     jobs = []
     for item in payload.get("jobs", []):
@@ -133,6 +138,9 @@ def _ashby(source):
             location=(item.get("location") or "").strip(),
             url=(item.get("jobUrl") or "").strip(),
             description=description,
+            extra_info={
+                "isRemote": item.get("isRemote") == "true",
+            }
         ))
     return jobs
 

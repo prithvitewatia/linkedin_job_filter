@@ -10,6 +10,12 @@ class Classification(models.Model):
     confidence = models.FloatField(default=0)
     roles = models.JSONField(default=list)
     reason = models.TextField(blank=True)
+    derived_extra_info = models.JSONField(
+        default=dict,
+        blank=True,
+        db_comment="Contains extra information like salary, locat ion,"
+                   " work setting like remote or in office, etc."
+                   " if it could be derived from the job")
 
     @property
     def is_preferred(self):

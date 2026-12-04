@@ -37,6 +37,7 @@ class IngestionSource(models.Model):
     last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    extra_filter_fields = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -77,6 +78,12 @@ class JobPost(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    extra_info = models.JSONField(
+        default=dict,
+        blank=True,
+        db_comment="Contains extra information like salary, location,"
+                   " work setting like remote or in office, etc."
+                   " if present in the job description")
 
     class Meta:
         ordering = ["-created_at", "-id"]

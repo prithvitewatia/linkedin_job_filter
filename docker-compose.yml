@@ -4,17 +4,16 @@ services:
       context: .
     env_file:
       - .env
-    environment:
-      DATA_DIR: /data
-      DATABASE_PATH: /data/db.sqlite3
-      MEDIA_ROOT: /data/media
-      REDIS_URL: redis://redis:6379/0
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - roleradar_data:/data
+      - ./manage.py:/app/manage.py
+      - ./linkedin_job_filter:/app/linkedin_job_filter
+      - ./job_classifier:/app/job_classifier
+      - ./job_ingestor:/app/job_ingestor
+      - ./db.sqlite3:/data/db.sqlite3
+      - ./media:/data/media/
+      - ./staticfiles:/data/staticfiles
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput"
@@ -28,22 +27,21 @@ services:
       context: .
     env_file:
       - .env
-    environment:
-      DATA_DIR: /data
-      DATABASE_PATH: /data/db.sqlite3
-      MEDIA_ROOT: /data/media
-      REDIS_URL: redis://redis:6379/0
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
     ports:
       - "127.0.0.1:8000:8000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - roleradar_data:/data
+      - ./manage.py:/app/manage.py
+      - ./linkedin_job_filter:/app/linkedin_job_filter
+      - ./job_classifier:/app/job_classifier
+      - ./job_ingestor:/app/job_ingestor
+      - ./db.sqlite3:/data/db.sqlite3
+      - ./media:/data/media/
+      - ./staticfiles:/data/staticfiles
     command: >
       gunicorn linkedin_job_filter.wsgi:application
-      --bind=0.0.0.0:8000 --workers=2 --timeout=120
+      --bind=0.0.0.0:8000 --workers=2 --timeout=120 --reload
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -54,17 +52,15 @@ services:
       context: .
     env_file:
       - .env
-    environment:
-      DATA_DIR: /data
-      DATABASE_PATH: /data/db.sqlite3
-      MEDIA_ROOT: /data/media
-      REDIS_URL: redis://redis:6379/0
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - roleradar_data:/data
+      - ./manage.py:/app/manage.py
+      - ./linkedin_job_filter:/app/linkedin_job_filter
+      - ./job_classifier:/app/job_classifier
+      - ./job_ingestor:/app/job_ingestor
+      - ./db.sqlite3:/data/db.sqlite3
+      - ./media:/data/media/
     command: celery -A linkedin_job_filter worker --loglevel=info
     depends_on:
       migrate:
@@ -76,17 +72,14 @@ services:
       context: .
     env_file:
       - .env
-    environment:
-      DATA_DIR: /data
-      DATABASE_PATH: /data/db.sqlite3
-      MEDIA_ROOT: /data/media
-      REDIS_URL: redis://redis:6379/0
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - roleradar_data:/data
+      - ./manage.py:/app/manage.py
+      - ./linkedin_job_filter:/app/linkedin_job_filter
+      - ./job_classifier:/app/job_classifier
+      - ./job_ingestor:/app/job_ingestor
+      - ./db.sqlite3:/data/db.sqlite3
     command: celery -A linkedin_job_filter beat --loglevel=info
     depends_on:
       migrate:
@@ -102,6 +95,3 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
-
-volumes:
-  roleradar_data:

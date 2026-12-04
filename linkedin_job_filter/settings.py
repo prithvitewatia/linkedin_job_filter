@@ -7,34 +7,21 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR))
 
-SECRET_KEY = os.getenv(
-    "DJANGO_SECRET_KEY",
-    "local-development-only-change-this-secret-key",
-)
-DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() in {"1", "true", "yes", "on"}
-if not DEBUG and SECRET_KEY in {
-    "",
-    "local-development-only-change-this-secret-key",
-    "replace-this-with-a-random-secret",
-}:
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+DEBUG = os.getenv("DJANGO_DEBUG", False)
+if not SECRET_KEY:
     raise ImproperlyConfigured(
-        "Set DJANGO_SECRET_KEY to a unique secret when DJANGO_DEBUG is false."
+        "Missing DJANGO_SECRET_KEY environment variable."
     )
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv(
-        "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],testserver"
-    ).split(",")
-    if host.strip()
-]
-CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
-    if origin.strip()
-]
+ALLOWED_HOSTS = ["localhost","127.0.0.1","[::1]","testserver"]
+CSRF_TRUSTED_ORIGINS = ["http://localhost","http://127.0.0.1"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -101,7 +88,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = os.getenv("DJANGO_TIME_ZONE", "UTC")
+TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
@@ -117,7 +104,7 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(DATA_DIR / "media"))
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+REDIS_URL = os.getenv("REDIS_URL")
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", REDIS_URL)
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", REDIS_URL)
 CELERY_TASK_TRACK_STARTED = True
