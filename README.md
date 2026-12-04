@@ -104,6 +104,57 @@ docker compose up -d
 
 Create a backup by stopping the services and archiving the named volume, or copy the SQLite database and media directory from the volume while the application is stopped. Keep backups outside Docker so they survive volume removal.
 
+## Automatic ATS ingestion (MVP)
+
+RoleRadar can poll public job boards from Greenhouse, Lever (US and EU), and
+Ashby. These are read-only public job-posting endpoints; RoleRadar does not
+log in to career sites or submit applications.
+
+### Configure a company source
+
+Create an admin account:
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+Open [http://localhost:8000/admin/](http://localhost:8000/admin/) and add an
+**Ingestion source** with:
+
+- **Name:** company display name (for example, Acme).
+- **Provider:** Greenhouse, Lever, Lever (EU), or Ashby.
+- **Board slug:** the company identifier from its ATS career-page URL.
+
+Examples:
+
+| Career-page URL | Provider | Board slug |
+|---|---|---|
+| `https://boards.greenhouse.io/stripe` | Greenhouse | `stripe` |
+| `https://jobs.lever.co/palantir` | Lever | `palantir` |
+| `https://jobs.eu.lever.co/example` | Lever (EU) | `example` |
+| `https://jobs.ashbyhq.com/linear` | Ashby | `linear` |
+
+Save the source, select it in the Ingestion sources list, and choose
+**Poll selected ATS sources now** from the admin action menu to run an
+immediate poll. Active sources are also polled automatically every six hours
+by the Celery Beat service.
+
+New jobs are persisted first and classified asynchronously by the existing
+Ollama classifier. Repeated polls update the last-seen timestamp instead of
+creating duplicate records. URLs have common tracking parameters removed
+before matching; source-provided job IDs are also used for matching within
+the same board. A changed description invalidates the previous classification
+and queues a fresh one.
+
+Check polling and classification activity with:
+
+```bash
+docker compose logs -f beat worker
+```
+
+The source's last check, last successful poll, and most recent error are
+visible in Django admin. A source can be paused by clearing **Active**.
+
 ## Manual text-file ingestion
 
 Upload a UTF-8 `.txt` file at `/ingest/`. Each post block is formatted as:
