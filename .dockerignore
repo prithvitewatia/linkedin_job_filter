@@ -20,3 +20,7 @@ staticfiles/
 .pytest_cache/
 .coverage
 assets
+
+job_ingestor/static/job_ingestor/example_company_engg_dept.csv
+job_ingestor/static/job_ingestor/example_initial_ingestion_sources.csv
+company_all_dept.csv

@@ -2,13 +2,15 @@
 
 These adapters only read published job-board data; they never submit applications.
 """
-from dataclasses import dataclass
-from html.parser import HTMLParser
-import json
+import abc
+from dataclasses import dataclass, field
 from typing import Optional
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+import logging
+from .models import IngestionSource
+from .utils import _fetch_json, html_to_text
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -19,149 +21,254 @@ class NormalizedJob:
     location: str
     url: str
     description: str
-    extra_info: Optional[dict]
+    extra_info: Optional[dict] = field(default_factory=dict)
+
+    def __str__(self):
+        return f"{self.external_id} {self.title} {self.company}"
+
+    def __repr__(self):
+        return f"NormalizedJob(external_id={self.external_id}, title={self.title!r}, company={self.company!r})"
+
+class AbstractATSJobSource(abc.ABC):
+
+    @abc.abstractmethod
+    def add_prefetch_filters(self):
+        pass
+
+    @abc.abstractmethod
+    def validate_job_item(self, job_item):
+        pass
+
+    @abc.abstractmethod
+    def filter_api_results(self, api_results):
+        pass
+
+    @abc.abstractmethod
+    def fetch_jobs(self):
+        pass
 
 
-class _HTMLTextParser(HTMLParser):
-    BLOCK_TAGS = {"br", "p", "div", "li", "tr", "h1", "h2", "h3"}
+class GreenhouseATSJobSource(AbstractATSJobSource):
+    JOBS_API_URL_FORMAT = "https://boards-api.greenhouse.io/v1/boards/%s/jobs"
 
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.parts = []
+    def __init__(self, source):
+        self.api_url = self.JOBS_API_URL_FORMAT % source.board_slug
+        self.source_name = source.name
+        self.prefetch_filters = {
+            "content": "true",
+            **source.extra_filter_fields.get("pre-fetch-filters", {})
+        }
+        self.post_fetch_filters = source.extra_filter_fields.get(
+            "post-fetch-filters", {}
+         )
 
-    def handle_starttag(self, tag, attrs):
-        if tag.lower() in self.BLOCK_TAGS:
-            self.parts.append("\n")
+    def add_prefetch_filters(self):
+        if self.prefetch_filters:
+            self.api_url = f"{self.api_url}?{urlencode(self.prefetch_filters)}"
 
-    def handle_endtag(self, tag):
-        if tag.lower() in self.BLOCK_TAGS:
-            self.parts.append("\n")
+    def fetch_jobs(self):
+        self.add_prefetch_filters()
+        logger.info("Fetching jobs url %s", self.api_url)
+        api_results = _fetch_json(self.api_url)
+        return self.filter_api_results(api_results)
 
-    def handle_data(self, data):
-        self.parts.append(data)
+    def filter_api_results(self, api_results):
+        jobs = []
+        for item in api_results.get("jobs", []):
+            valid, validated_data = self.validate_job_item(item)
+            if not valid:
+                continue
+            jobs.append(NormalizedJob(**validated_data))
+        return jobs
 
-    def text(self):
-        return " ".join(" ".join("".join(self.parts).split()).split())
-
-
-def html_to_text(value):
-    if not value:
-        return ""
-    parser = _HTMLTextParser()
-    parser.feed(value)
-    parser.close()
-    return parser.text()
-
-
-def _fetch_json(url):
-    request = Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "User-Agent": "RoleRadar/0.1 (+https://github.com/prithvitewatia/linkedin_job_filter)",
-        },
-    )
-    try:
-        with urlopen(request, timeout=30) as response:
-            payload = response.read(15 * 1024 * 1024 + 1)
-    except (HTTPError, URLError, TimeoutError) as exc:
-        raise RuntimeError(f"ATS request failed for {url}: {exc}") from exc
-    if len(payload) > 15 * 1024 * 1024:
-        raise RuntimeError(f"ATS response exceeded 15 MB: {url}")
-    try:
-        return json.loads(payload.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"ATS returned invalid JSON for {url}") from exc
-
-
-def _greenhouse(source):
-    url = f"https://boards-api.greenhouse.io/v1/boards/{source.board_slug}/jobs?{urlencode({'content': 'true'})}"
-    payload = _fetch_json(url)
-    jobs = []
-    for item in payload.get("jobs", []):
-        description = html_to_text((item.get("content") or ""))
+    def validate_job_item(self, job_item):
+        """
+        A method to validate if the job item is valid.
+        """
+        description = html_to_text((job_item.get("content") or ""))
         if not description:
-            continue
-        jobs.append(NormalizedJob(
-            external_id=str(item.get("id", "")),
-            title=(item.get("title") or "").strip(),
-            company=source.name,
-            location=((item.get("location") or {}).get("name") or "").strip(),
-            url=(item.get("absolute_url") or "").strip(),
-            description=description,
-        ))
-    return jobs
+            return False, {}
+        for key, value in self.post_fetch_filters.items():
+            # Special rules for allowing department filtering as its not
+            # a key value pair but a list, which is obtained and stored
+            # in the db. Later, if we face error, we can build a management
+            # command, that will fetch all departments using api for
+            # that company, and filter software engineering departments.
+            if key.lower() == "department":
+                all_departments =set(
+                    dept["name"].lower()
+                    for dept in job_item["departments"]
+                )
+                any_dept_match = any(
+                    dept.lower() in all_departments for dept in value
+                )
+                if not any_dept_match:
+                    return False, {}
+            elif job_item.get(key).lower() != value.lower():
+                return False, {}
+        valid = True
+        validated_data = {
+            "external_id": str(job_item["id"]),
+            "title": job_item["title"].strip(),
+            "company": self.source_name,
+            "location": job_item["location"]["name"].strip(),
+            "url": job_item["absolute_url"],
+            "description": description,
+        }
+        return valid, validated_data
 
 
-def _lever(source):
-    host = "api.eu.lever.co" if source.provider == "lever_eu" else "api.lever.co"
-    url = f"https://{host}/v0/postings/{source.board_slug}?mode=json"
-    payload = _fetch_json(url)
-    jobs = []
-    for item in payload if isinstance(payload, list) else []:
-        description = (item.get("descriptionPlain") or "").strip()
-        if not description:
-            description = html_to_text(item.get("description") or "")
-        if not description:
-            continue
-        categories = item.get("categories") or {}
-        jobs.append(NormalizedJob(
-            external_id=str(item.get("id", "")),
-            title=(item.get("text") or "").strip(),
-            company=source.name,
-            location=(categories.get("location") or categories.get("allLocations") or "").strip(),
-            url=(item.get("hostedUrl") or item.get("applyUrl") or "").strip(),
-            description=description,
-        ))
-    return jobs
+class LeverATSJobSource(AbstractATSJobSource):
+    JOBS_API_URL_FORMAT = "https://%s/v0/postings/%s"
 
+    def __init__(self, source):
+        self.host = (
+            "api.eu.lever.co"
+            if source.provider == "lever_eu"
+            else "api.lever.co"
+        )
+        self.api_url = self.JOBS_API_URL_FORMAT % self.host, source.board_slug
+        self.source_name = source.name
+        # mode=json must be provided for this api
+        self.prefetch_filters = {
+            "mode": "json",
+            **source.extra_filter_fields.get("pre-fetch-filters", {}),
+        }
+        self.post_fetch_filters = source.extra_filter_fields.get(
+            "post-fetch-filters", {}
+        )
 
-def _ashby(source):
-    url = f"https://api.ashbyhq.com/posting-api/job-board/{source.board_slug}"
-    filter_options = source.extra_filter_fields
-    if filter_options:
-        url = f"{url}?{urlencode(filter_options)}"
-    payload = _fetch_json(url)
-    jobs = []
-    for item in payload.get("jobs", []):
-        if item.get("isListed") is False:
-            continue
-        description = (item.get("descriptionPlain") or "").strip()
+    def add_prefetch_filters(self):
+        if self.prefetch_filters:
+            self.api_url = f"{self.api_url}?{urlencode(self.prefetch_filters)}"
+
+    def fetch_jobs(self):
+        self.add_prefetch_filters()
+        logger.info("Fetching jobs url %s", self.api_url)
+        api_results = _fetch_json(self.api_url)
+        return self.filter_api_results(api_results)
+
+    def filter_api_results(self, api_results):
+        jobs = []
+        for item in api_results:
+            valid, validated_data = self.validate_job_item(item)
+            if not valid:
+                continue
+            jobs.append(NormalizedJob(**validated_data))
+        return jobs
+
+    def validate_job_item(self, job_item):
+        """
+        A method to validate if the job item is valid.
+        """
+        # First do our custom filtering, if it doesn't meet the requirements,
+        # no further need of processing
+        for key, value in self.post_fetch_filters.items():
+            if job_item.get(key).lower() != value.lower():
+                return False, {}
+        description = (job_item.get("descriptionPlain") or "").strip()
         if not description:
-            description = html_to_text(item.get("descriptionHtml") or "")
+            description = html_to_text(
+                job_item.get("descriptionHtml") or "")
         if not description:
-            continue
-        jobs.append(NormalizedJob(
-            external_id=str(item.get("id", "")),
-            title=(item.get("title") or "").strip(),
-            company=source.name,
-            location=(item.get("location") or "").strip(),
-            url=(item.get("jobUrl") or "").strip(),
-            description=description,
-            extra_info={
-                "isRemote": item.get("isRemote") == "true",
+            return False, {}
+
+        valid = True
+        # We will use brackets instead of get because we dont want to fail
+        # silently
+        validated_data = {
+            "description": description,
+            "external_id": job_item["id"].strip(),
+            "title": job_item["text"].strip(),
+            "company": self.source_name.strip(),
+            "location": job_item["categories"]["location"].strip(),
+            "url": job_item["hostedUrl"].strip(),
+            "extra_info": {
+                "is_remote": job_item.get("workplaceType").lower() == "remote",
             }
-        ))
-    return jobs
+        }
+        return valid, validated_data
 
+
+class AshbyATSJobSource(AbstractATSJobSource):
+    JOBS_API_URL_FORMAT = "https://api.ashbyhq.com/posting-api/job-board/%s"
+
+    def __init__(self, source):
+        self.api_url = self.JOBS_API_URL_FORMAT % source.board_slug
+        self.source_name = source.name
+        self.prefetch_filters = source.extra_filter_fields.get(
+            "pre-fetch-filters", {}
+        )
+        self.post_fetch_filters = source.extra_filter_fields.get(
+            "post-fetch-filters", {}
+        )
+
+    def add_prefetch_filters(self):
+        # Currently ashby api supports only include compensation option
+        # which we don't require at the moment, hence we will not add those
+        if self.prefetch_filters:
+            self.api_url = f"{self.api_url}?{urlencode(self.prefetch_filters)}"
+
+    def fetch_jobs(self):
+        self.add_prefetch_filters()
+        logger.info("Fetching jobs url %s", self.api_url)
+        api_results = _fetch_json(self.api_url)
+        return self.filter_api_results(api_results)
+
+    def filter_api_results(self, api_results):
+        jobs = []
+        for item in api_results.get("jobs", []):
+            valid, validated_data = self.validate_job_item(item)
+            if not valid:
+                continue
+            jobs.append(NormalizedJob(**validated_data))
+        return jobs
+
+    def validate_job_item(self, job_item):
+        """
+        A method to validate if the job item is valid.
+        """
+        if job_item.get("isListed") is False:
+            return False, {}
+        description = (job_item.get("descriptionPlain") or "").strip()
+        if not description:
+            description = html_to_text(
+                job_item.get("descriptionHtml") or "")
+        if not description:
+            return False, {}
+        for key , value in self.post_fetch_filters.items():
+            if job_item.get(key).lower() != value.lower():
+                return False, {}
+        valid = True
+        # We will use brackets instead of get because we dont want to fail
+        # silently
+        validated_data = {
+            "description": description,
+            "external_id": job_item["id"].strip(),
+            "title": job_item["title"].strip(),
+            "company": self.source_name.strip(),
+            "location": job_item["location"].strip(),
+            "url": job_item["jobUrl"].strip(),
+            "extra_info": {
+                "is_remote": job_item.get("isRemote") == "true",
+            }
+        }
+        return valid, validated_data
+
+ATS_ADAPTERS = {
+    IngestionSource.Provider.GREENHOUSE: GreenhouseATSJobSource,
+    IngestionSource.Provider.LEVER: LeverATSJobSource,
+    IngestionSource.Provider.LEVER_EU: LeverATSJobSource,
+    IngestionSource.Provider.ASHBY: AbstractATSJobSource,
+}
 
 def fetch_jobs(source):
     """Fetch and normalize all published jobs for one configured source."""
-    from .models import IngestionSource
 
-    adapters = {
-        IngestionSource.Provider.GREENHOUSE: _greenhouse,
-        IngestionSource.Provider.LEVER: _lever,
-        IngestionSource.Provider.LEVER_EU: _lever,
-        IngestionSource.Provider.ASHBY: _ashby,
-    }
     try:
-        adapter = adapters[source.provider]
+        adapter = ATS_ADAPTERS[source.provider]
     except KeyError as exc:
         raise ValueError(f"Unsupported ATS provider: {source.provider}") from exc
 
-    jobs = adapter(source)
-    return [
-        job for job in jobs
-        if job.title and job.url.startswith("https://") and job.description
-    ]
+    return adapter(source).fetch_jobs()
+

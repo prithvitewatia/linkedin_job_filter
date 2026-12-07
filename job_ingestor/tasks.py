@@ -99,6 +99,10 @@ def poll_ats_source(source_id):
         source.save(update_fields=["last_checked_at", "last_error", "updated_at"])
 
         jobs = fetch_jobs(source)
+        print(jobs)
+        return {}
+        # TODO: enable this code later when jobs filtering logic is completed
+        # for all the ats providers
         for item in jobs:
             url = _canonical_job_url(item.url)
             post = JobPost.objects.filter(url=url).first()
