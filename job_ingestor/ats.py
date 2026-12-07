@@ -272,7 +272,7 @@ ATS_ADAPTERS = {
     IngestionSource.Provider.GREENHOUSE: GreenhouseATSJobSource,
     IngestionSource.Provider.LEVER: LeverATSJobSource,
     IngestionSource.Provider.LEVER_EU: LeverATSJobSource,
-    IngestionSource.Provider.ASHBY: AbstractATSJobSource,
+    IngestionSource.Provider.ASHBY: AshbyATSJobSource,
 }
 
 def fetch_jobs(source):
