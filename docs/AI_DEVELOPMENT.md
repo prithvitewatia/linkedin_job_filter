@@ -8,7 +8,7 @@ Before editing:
 - Run `git status --short --branch`.
 - Confirm the current branch and inspect recent commits.
 - Do not discard, overwrite, stage, or include user changes.
-- Read root `AGENTS.md`, `README.md`, and the relevant implementation/tests.
+- Read root `AGENTS.md`, `README.md`, and the relevant implementation. The existing test suite is currently known to be unreliable; do not treat it as the source of truth.
 - Identify all affected call sites before changing shared APIs, models, task contracts, or configuration.
 
 If the working tree is dirty, preserve those changes. Do not use destructive commands such as `git reset --hard`, `git clean -fd`, or broad checkout/restore commands.

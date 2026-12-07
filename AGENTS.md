@@ -14,14 +14,14 @@ Current stack and conventions:
 - Docker Compose for the local multi-service setup.
 - Main Django apps: `job_ingestor` and `job_classifier`; Django project package: `linkedin_job_filter`.
 
-Read the relevant code and tests before proposing or implementing a change. The README is the source of truth for the supported local setup and user-facing workflows.
+Read the relevant implementation code before proposing or implementing a change. Existing tests are currently known to be unreliable because some earlier functionality was incorrectly implemented. Do not treat their expectations or pass/fail status as authoritative. The README is the source of truth for the supported local setup and user-facing workflows.
 
 ## Non-negotiable engineering rules
 
 1. **Follow existing patterns.** Do not introduce a new architecture, abstraction layer, naming convention, dependency, or coding style when the existing code already has a suitable pattern. Reuse the established approach unless there is a concrete reason not to.
 2. **Fail loudly; do not hide defects.** Do not add broad `except Exception` handlers that silently continue, return empty values, or substitute defaults. Do not use `getattr(..., default)`, `dict.get(..., default)`, `or {}`, or similar fallback chains to conceal a missing required attribute/configuration/key. When a value is required, access it directly and let a clear error surface. Validate expected user/external input explicitly and handle only known, recoverable exceptions.
 3. **Do not make speculative changes.** Implement only what the task requires. Avoid unrelated refactoring, drive-by formatting, or opportunistic cleanup.
-4. **Preserve behavior by default.** Before changing behavior, identify the current contract and affected callers, tests, tasks, models, and UI. Call out intentional behavior changes in the summary.
+4. **Preserve behavior by default.** Before changing behavior, identify the current contract and affected callers, tasks, models, and UI. Call out intentional behavior changes in the summary.
 5. **Keep changes focused and reviewable.** Prefer the smallest coherent change. Do not duplicate logic; extract shared code only when it genuinely reduces complexity and matches project conventions.
 6. **No silent compatibility shims.** Do not support old and new shapes through permissive fallback logic unless backward compatibility is explicitly required and documented.
 7. **Do not invent success.** External-service failures, malformed LLM responses, invalid configuration, and persistence errors must remain observable. Do not report a task as successful if part of its required work failed.
@@ -31,7 +31,7 @@ Read the relevant code and tests before proposing or implementing a change. The 
 Before coding:
 1. Inspect `git status`, the current branch, and recent commits. Never overwrite, reset, amend, or discard work that is not yours.
 2. Read this file and the root README.
-3. Trace the relevant implementation from entry point through models/services/tasks/views/templates and tests. Search for all callers before changing a shared function or contract.
+3. Trace the relevant implementation from entry point through models/services/tasks/views/templates. Search for all callers before changing a shared function or contract. Do not use the current test suite as the source of truth for intended behavior.
 4. Inspect the current dependency and runtime configuration before adding a package or changing service behavior.
 5. State a brief implementation plan for multi-file or behavior-changing tasks. Resolve ambiguity from repository evidence where possible; ask only when a material decision cannot safely be inferred.
 
