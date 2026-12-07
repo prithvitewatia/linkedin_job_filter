@@ -1,0 +1,50 @@
+name,provider,board_slug
+Stripe,greenhouse,stripe
+Airbnb,greenhouse,airbnb
+Coinbase,greenhouse,coinbase
+Cloudflare,greenhouse,cloudflare
+Datadog,greenhouse,datadog
+Figma,greenhouse,figma
+GitLab,greenhouse,gitlab
+Discord,greenhouse,discord
+Scale AI,greenhouse,scaleai
+Anthropic,greenhouse,anthropic
+Notion,ashby,Notion
+Ramp,ashby,Ramp
+Databricks,greenhouse,databricks
+Anduril Industries,greenhouse,andurilindustries
+DoorDash,greenhouse,doordashusa
+SpaceX,greenhouse,spacex
+Brex,greenhouse,brex
+Plaid,ashby,plaid
+Chime,greenhouse,chime
+Faire,greenhouse,faire
+Flexport,greenhouse,flexport
+Samsara,greenhouse,samsara
+Confluent,ashby,confluent
+Elastic,greenhouse,elastic
+MongoDB,greenhouse,mongodb
+Okta,greenhouse,okta
+Twilio,greenhouse,twilio
+Airtable,greenhouse,airtable
+Miro,ashby,miro
+Vercel,greenhouse,vercel
+Supabase,ashby,supabase
+Linear,ashby,Linear
+PostHog,ashby,posthog
+Sentry,ashby,sentry
+Fivetran,greenhouse,fivetran
+ClickHouse,ashby,clickhouse
+Modal,ashby,Modal
+Together AI,greenhouse,togetherai
+Cohere,ashby,Cohere
+Glean,greenhouse,gleanwork
+Gusto,greenhouse,gusto
+Benchling,ashby,benchling
+Ro,lever,ro
+Duolingo,greenhouse,duolingo
+Intercom,greenhouse,intercom
+Braze,greenhouse,braze
+Klaviyo,greenhouse,klaviyo
+Roblox,greenhouse,roblox
+Epic Games,greenhouse,epicgames
