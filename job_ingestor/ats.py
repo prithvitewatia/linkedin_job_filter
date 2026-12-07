@@ -127,7 +127,7 @@ class LeverATSJobSource(AbstractATSJobSource):
             if source.provider == "lever_eu"
             else "api.lever.co"
         )
-        self.api_url = self.JOBS_API_URL_FORMAT % self.host, source.board_slug
+        self.api_url = self.JOBS_API_URL_FORMAT % (self.host, source.board_slug)
         self.source_name = source.name
         # mode=json must be provided for this api
         self.prefetch_filters = {
@@ -164,7 +164,16 @@ class LeverATSJobSource(AbstractATSJobSource):
         # First do our custom filtering, if it doesn't meet the requirements,
         # no further need of processing
         for key, value in self.post_fetch_filters.items():
-            if job_item.get(key).lower() != value.lower():
+            # special filtering for departments
+            # This can also be done in pre-fetching as we can pass
+            # the filter for departments. However, since they are case-sensitive,
+            # and url length can be limited, its better to do
+            # post fetch filtering
+            if key.lower() == "department":
+                current_department = job_item["categories"]["department"].lower()
+                if current_department not in value:
+                    return False, {}
+            elif job_item.get(key).lower() != value.lower():
                 return False, {}
         description = (job_item.get("descriptionPlain") or "").strip()
         if not description:
@@ -228,6 +237,13 @@ class AshbyATSJobSource(AbstractATSJobSource):
         """
         A method to validate if the job item is valid.
         """
+        for key , value in self.post_fetch_filters.items():
+            if key.lower() == "department":
+                current_department = job_item["department"].lower()
+                if current_department not in value:
+                    return False, {}
+            if job_item.get(key).lower() != value.lower():
+                return False, {}
         if job_item.get("isListed") is False:
             return False, {}
         description = (job_item.get("descriptionPlain") or "").strip()
@@ -236,9 +252,6 @@ class AshbyATSJobSource(AbstractATSJobSource):
                 job_item.get("descriptionHtml") or "")
         if not description:
             return False, {}
-        for key , value in self.post_fetch_filters.items():
-            if job_item.get(key).lower() != value.lower():
-                return False, {}
         valid = True
         # We will use brackets instead of get because we dont want to fail
         # silently
