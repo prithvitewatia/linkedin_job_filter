@@ -71,6 +71,7 @@ docker compose up --build -d
 ```
 
 Open [http://localhost:8000](http://localhost:8000).
+Monitor Celery workers and tasks in Flower at [http://localhost:5555](http://localhost:5555).
 
 Check service status and logs:
 
@@ -183,6 +184,12 @@ Start Redis and Ollama separately, ensure `qwen3:8b` is available, then run:
 uv run python manage.py migrate
 uv run python manage.py runserver
 uv run celery -A linkedin_job_filter worker --loglevel=info
+```
+
+In another terminal, start Flower to monitor Celery:
+
+```bash
+uv run celery -A linkedin_job_filter flower
 ```
 
 ## Tests

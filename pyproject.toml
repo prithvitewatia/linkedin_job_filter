@@ -28,3 +28,8 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 include = ["job_ingestor", "job_classifier", "linkedin_job_filter"]
+
+[dependency-groups]
+dev = [
+    "flower>=2.2.0",
+]
