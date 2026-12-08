@@ -101,6 +101,10 @@ STORAGES = {
     },
 }
 
+# ATS jobs are kept only when located in, or remote from, one of these countries
+# (ISO 3166-1 alpha-2 codes). See job_ingestor/locations.py.
+ATS_ALLOWED_COUNTRY_CODES = ("IN",)
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(DATA_DIR / "media"))
 

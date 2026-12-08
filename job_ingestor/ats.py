@@ -3,10 +3,15 @@
 These adapters only read published job-board data; they never submit applications.
 """
 import abc
+import functools
 from dataclasses import dataclass, field
 from typing import Optional
 from urllib.parse import urlencode
 import logging
+from django.conf import settings
+from .locations import (
+    JobLocation, LocationMatch, LocationPolicy, country_code_from_structured,
+)
 from .models import IngestionSource
 from .utils import _fetch_json, html_to_text
 
@@ -46,6 +51,40 @@ class AbstractATSJobSource(abc.ABC):
     @abc.abstractmethod
     def fetch_jobs(self):
         pass
+
+    @abc.abstractmethod
+    def extract_locations(self, job_item):
+        """Return the job's locations as a list of JobLocation."""
+
+    @functools.cached_property
+    def location_policy(self):
+        return LocationPolicy(settings.ATS_ALLOWED_COUNTRY_CODES)
+
+    @functools.cached_property
+    def _logged_unresolved(self):
+        return set()
+
+    def is_location_allowed(self, job_item):
+        """
+        Post-fetch filter shared by every provider: keep only jobs located in,
+        or remote from, the allowed countries. A job whose location cannot be
+        resolved is dropped and logged. Only the locations that could not be
+        determined are logged; a determined location outside the allowed
+        countries is dropped silently.
+        """
+        locations = self.extract_locations(job_item)
+        outcome = self.location_policy.classify(locations)
+        if outcome is LocationMatch.UNRESOLVED:
+            unresolved = tuple(self.location_policy.unresolved(locations))
+            if unresolved not in self._logged_unresolved:
+                self._logged_unresolved.add(unresolved)
+                logger.warning(
+                    "%s: skipping job %s, could not determine location %r "
+                    "(not logged again for other jobs with the same location "
+                    "in this poll)",
+                    self.source_name, job_item.get("id"), list(unresolved),
+                )
+        return outcome is LocationMatch.MATCH
 
 
 class GreenhouseATSJobSource(AbstractATSJobSource):
@@ -106,6 +145,8 @@ class GreenhouseATSJobSource(AbstractATSJobSource):
                     return False, {}
             elif job_item.get(key).lower() != value.lower():
                 return False, {}
+        if not self.is_location_allowed(job_item):
+            return False, {}
         valid = True
         validated_data = {
             "external_id": str(job_item["id"]),
@@ -116,6 +157,18 @@ class GreenhouseATSJobSource(AbstractATSJobSource):
             "description": description,
         }
         return valid, validated_data
+
+    def extract_locations(self, job_item):
+        # Greenhouse only gives free text: the job's location name and, because
+        # we request content=true, the free-text location of each office.
+        raw_locations = [job_item["location"]["name"]]
+        for office in job_item.get("offices") or []:
+            raw_locations.append(office.get("location") or office["name"])
+        return [
+            JobLocation(raw=raw)
+            for raw in dict.fromkeys(raw.strip() for raw in raw_locations)
+            if raw
+        ]
 
 
 class LeverATSJobSource(AbstractATSJobSource):
@@ -175,6 +228,8 @@ class LeverATSJobSource(AbstractATSJobSource):
                     return False, {}
             elif job_item.get(key).lower() != value.lower():
                 return False, {}
+        if not self.is_location_allowed(job_item):
+            return False, {}
         description = (job_item.get("descriptionPlain") or "").strip()
         if not description:
             description = html_to_text(
@@ -197,6 +252,20 @@ class LeverATSJobSource(AbstractATSJobSource):
             }
         }
         return valid, validated_data
+
+    def extract_locations(self, job_item):
+        # Lever's top-level `country` (ISO alpha-2, may be null) describes the
+        # primary location only. Other locations are free text.
+        categories = job_item["categories"]
+        primary = categories["location"].strip()
+        locations = [JobLocation(
+            raw=primary,
+            country_code=country_code_from_structured(job_item.get("country")),
+        )]
+        for extra in categories.get("allLocations") or []:
+            if extra.strip() and extra.strip() != primary:
+                locations.append(JobLocation(raw=extra.strip()))
+        return locations
 
 
 class AshbyATSJobSource(AbstractATSJobSource):
@@ -233,6 +302,25 @@ class AshbyATSJobSource(AbstractATSJobSource):
             jobs.append(NormalizedJob(**validated_data))
         return jobs
 
+    def extract_locations(self, job_item):
+        # Ashby documents `address.postalAddress.addressCountry` for the primary
+        # location and an `address` object per secondary location. A missing
+        # country is omitted by Ashby. The docs do not say whether the country is
+        # a name or a code, so country_code_from_structured accepts either.
+        postal = (job_item.get("address") or {}).get("postalAddress") or {}
+        locations = [JobLocation(
+            raw=job_item["location"].strip(),
+            country_code=country_code_from_structured(postal.get("addressCountry")),
+        )]
+        for secondary in job_item.get("secondaryLocations") or []:
+            address = secondary.get("address") or {}
+            address = address.get("postalAddress") or address
+            locations.append(JobLocation(
+                raw=secondary["location"].strip(),
+                country_code=country_code_from_structured(address.get("addressCountry")),
+            ))
+        return locations
+
     def validate_job_item(self, job_item):
         """
         A method to validate if the job item is valid.
@@ -245,6 +333,8 @@ class AshbyATSJobSource(AbstractATSJobSource):
             if job_item.get(key).lower() != value.lower():
                 return False, {}
         if job_item.get("isListed") is False:
+            return False, {}
+        if not self.is_location_allowed(job_item):
             return False, {}
         description = (job_item.get("descriptionPlain") or "").strip()
         if not description:
