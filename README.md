@@ -147,6 +147,28 @@ before matching; source-provided job IDs are also used for matching within
 the same board. A changed description invalidates the previous classification
 and queues a fresh one.
 
+### Location filter
+
+Every provider is filtered after fetching so that only jobs located in, or
+remote from, the countries in `ATS_ALLOWED_COUNTRY_CODES` (ISO 3166-1 alpha-2,
+default `("IN",)` in `linkedin_job_filter/settings.py`) are stored. A structured
+country from the API is used when available (Lever `country`, Ashby
+`addressCountry`); otherwise the location text is resolved with `pycountry` and
+`geonamescache`. A job open in several locations is kept if any of them is in an
+allowed country. "Remote - India" is kept, and so is a remote job that names no
+country ("Remote", "Anywhere", "Worldwide"), since it is open to candidates in
+India. Regions that exclude India ("EMEA", "Europe", "North America") are
+skipped silently, like any job whose locations are all known and outside India.
+A job is skipped with a warning only when a location could not be determined and
+none is in India, for example a region that may include India ("APAC", "APJ") or
+an unknown place. The warning lists just those locations and is logged once per
+distinct location per poll
+(`docker compose logs worker | grep "could not determine location"`).
+Common formats are understood: "India Locations", "IN-Bengaluru", "Remote - OR"
+(a US state), a bare "GB" (a country code), street addresses and "San Francisco
+Bay Area". The filter
+applies to jobs fetched from now on; jobs already stored are not removed.
+
 Check polling and classification activity with:
 
 ```bash

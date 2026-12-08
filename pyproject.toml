@@ -24,6 +24,8 @@ dependencies = [
     "gunicorn==23.0.0",
     "whitenoise==6.9.0",
     "python-dotenv==1.2.4",
+    "pycountry==26.2.16",
+    "geonamescache==3.0.2",
 ]
 
 [tool.setuptools.packages.find]
