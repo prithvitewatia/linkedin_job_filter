@@ -120,8 +120,9 @@ h1,h2,h3,p{margin-top:0}
 .stage-heading>p{font-size:11px;color:#929bb0;margin:0}
 .stage-indicator{width:9px;height:9px;border-radius:50%;display:inline-block}
 .stage-new{background:#796fe4;box-shadow:0 0 0 4px #efedff}
-.stage-seen{background:#e5a94c;box-shadow:0 0 0 4px #fff5e4}
+.stage-applying{background:#e5a94c;box-shadow:0 0 0 4px #fff5e4}
 .stage-applied{background:#35ae83;box-shadow:0 0 0 4px #e4f8ef}
+.stage-ignored{background:#a3aabc;box-shadow:0 0 0 4px #eceef4}
 .stage-empty{padding:22px 24px;background:rgba(255,255,255,.72);border:1px dashed #dfe3ee;border-radius:15px;color:#929bb0;font-size:12px}
 .job-card{align-items:flex-start}
 .job-card-meta{display:flex;flex-wrap:wrap;gap:13px;margin-top:10px;color:#9aa3b5;font-size:10px}
@@ -129,7 +130,14 @@ h1,h2,h3,p{margin-top:0}
 .job-open-button{padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left}
 .job-open-button:hover{color:var(--purple)}
 .applied-form{margin-top:13px}
-.button-applied,.button-note{padding:9px 13px;border-radius:9px;font-size:11px;gap:7px}
+.job-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:13px}
+.job-actions form{margin:0}
+.job-subtitle{margin:-6px 0 11px;color:#77829a;font-size:12px}
+.button-apply{background:#625bd3;color:#fff}
+.button-apply:hover{background:#544cc4}
+.button-secondary{background:#eeeff6;color:#5b6479}
+.button-secondary:hover{background:#e3e5ef}
+.button-applied,.button-note,.button-apply,.button-secondary{padding:9px 13px;border-radius:9px;font-size:11px;gap:7px}
 .button-applied{background:#e5f7ef;color:#168765}
 .button-applied:hover{background:#d5f1e5}
 .applied-label{display:inline-block;margin-top:13px;color:#168765;font-size:11px;font-weight:700}

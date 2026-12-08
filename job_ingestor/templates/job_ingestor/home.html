@@ -34,8 +34,9 @@
 
   <div class="job-stage-tabs" role="tablist" aria-label="Job application status">
     <button class="job-stage-tab is-active" id="tab-new" type="button" role="tab" aria-selected="true" aria-controls="panel-new" data-stage-tab="new"><span class="stage-indicator stage-new"></span>New <span class="count-pill">{{ new_count }}</span></button>
-    <button class="job-stage-tab" id="tab-seen" type="button" role="tab" aria-selected="false" aria-controls="panel-seen" data-stage-tab="seen" tabindex="-1"><span class="stage-indicator stage-seen"></span>Seen <span class="count-pill">{{ seen_count }}</span></button>
+    <button class="job-stage-tab" id="tab-applying" type="button" role="tab" aria-selected="false" aria-controls="panel-applying" data-stage-tab="applying" tabindex="-1"><span class="stage-indicator stage-applying"></span>Applying <span class="count-pill">{{ applying_count }}</span></button>
     <button class="job-stage-tab" id="tab-applied" type="button" role="tab" aria-selected="false" aria-controls="panel-applied" data-stage-tab="applied" tabindex="-1"><span class="stage-indicator stage-applied"></span>Applied <span class="count-pill">{{ applied_count }}</span></button>
+    <button class="job-stage-tab" id="tab-ignored" type="button" role="tab" aria-selected="false" aria-controls="panel-ignored" data-stage-tab="ignored" tabindex="-1"><span class="stage-indicator stage-ignored"></span>Ignored <span class="count-pill">{{ ignored_count }}</span></button>
   </div>
   <section class="job-stage-panel is-active" id="panel-new" role="tabpanel" aria-labelledby="tab-new" data-stage-panel="new">
     {% if new_jobs %}
@@ -43,16 +44,22 @@
     {% else %}<div class="stage-empty">No new jobs right now. Scan more posts to find opportunities.</div>{% endif %}
   </section>
 
-  <section class="job-stage-panel" id="panel-seen" role="tabpanel" aria-labelledby="tab-seen" data-stage-panel="seen" hidden>
-    {% if seen_jobs %}
-      <div class="job-list">{% for job in seen_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="seen" %}{% endfor %}</div>
-    {% else %}<div class="stage-empty">Jobs you open will appear here.</div>{% endif %}
+  <section class="job-stage-panel" id="panel-applying" role="tabpanel" aria-labelledby="tab-applying" data-stage-panel="applying" hidden>
+    {% if applying_jobs %}
+      <div class="job-list">{% for job in applying_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="applying" %}{% endfor %}</div>
+    {% else %}<div class="stage-empty">Jobs you start applying to will appear here until you mark them as applied.</div>{% endif %}
   </section>
 
   <section class="job-stage-panel" id="panel-applied" role="tabpanel" aria-labelledby="tab-applied" data-stage-panel="applied" hidden>
     {% if applied_jobs %}
       <div class="job-list">{% for job in applied_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="applied" %}{% endfor %}</div>
     {% else %}<div class="stage-empty">Jobs marked as applied will be tracked here.</div>{% endif %}
+  </section>
+
+  <section class="job-stage-panel" id="panel-ignored" role="tabpanel" aria-labelledby="tab-ignored" data-stage-panel="ignored" hidden>
+    {% if ignored_jobs %}
+      <div class="job-list">{% for job in ignored_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="ignored" %}{% endfor %}</div>
+    {% else %}<div class="stage-empty">Jobs you ignore will be listed here so you can restore them.</div>{% endif %}
   </section>
 </section>
 <script>

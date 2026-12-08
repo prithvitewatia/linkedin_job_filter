@@ -26,7 +26,7 @@ The scan page shows batch progress and processing results while the Celery worke
 
 - **Local-first classification:** job posts are classified with Ollama running on your machine; Qwen3:8B is the default model.
 - **Focused shortlist:** relevant hiring posts are surfaced on the dashboard.
-- **Application tracking:** track opportunities as New, Seen, or Applied and add notes.
+- **Application tracking:** Apply opens the job's application form (or the post, for LinkedIn uploads) and moves it to Applying; mark it Applied once you submit, or Ignore jobs you do not want. Add notes to any job.
 - **Background ingestion:** Celery processes uploaded batches asynchronously.
 - **Duplicate protection:** Redis locks reduce duplicate work, with a database uniqueness constraint as the final guard.
 
