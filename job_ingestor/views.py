@@ -1,10 +1,10 @@
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 from job_classifier.models import Classification
 from .forms import EXAMPLE_FILE, IngestionUploadForm
-from .models import IngestionBatch, JobPost
+from .models import IngestionBatch, InvalidStatusTransition, JobPost
 from .tasks import process_ingestion_batch
 
 
@@ -22,38 +22,65 @@ def home(request):
         "job_ingestor/home.html",
         {
             "new_jobs": jobs.filter(post__status=JobPost.Status.NEW),
-            "seen_jobs": jobs.filter(post__status=JobPost.Status.SEEN),
+            "applying_jobs": jobs.filter(post__status=JobPost.Status.APPLYING),
             "applied_jobs": jobs.filter(post__status=JobPost.Status.APPLIED),
+            "ignored_jobs": jobs.filter(post__status=JobPost.Status.IGNORED),
             "new_count": jobs.filter(post__status=JobPost.Status.NEW).count(),
-            "seen_count": jobs.filter(post__status=JobPost.Status.SEEN).count(),
+            "applying_count": jobs.filter(post__status=JobPost.Status.APPLYING).count(),
             "applied_count": jobs.filter(post__status=JobPost.Status.APPLIED).count(),
+            "ignored_count": jobs.filter(post__status=JobPost.Status.IGNORED).count(),
             "active_batch": active_batch,
         },
     )
 
 
+def _transition(job_id, action):
+    """Run a status transition on a locked row.
+
+    Returns the post, or a 409 response when the job is not in a status the
+    action can start from (for example a stale page or a double click).
+    """
+    try:
+        with transaction.atomic():
+            post = get_object_or_404(JobPost.objects.select_for_update(), pk=job_id)
+            action(post)
+    except InvalidStatusTransition as exc:
+        return None, HttpResponse(str(exc), status=409, content_type="text/plain")
+    return post, None
+
+
 @require_POST
-def mark_job_seen(request, job_id):
-    post = get_object_or_404(JobPost, pk=job_id)
-    if post.status == JobPost.Status.NEW:
-        post.status = JobPost.Status.SEEN
-        post.seen_at = timezone.now()
-        post.save(update_fields=["status", "seen_at"])
+def apply_to_job(request, job_id):
+    post, error = _transition(job_id, JobPost.start_application)
+    if error:
+        return error
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return JsonResponse({"url": post.url})
-    return redirect(post.url)
+        return JsonResponse({"url": post.open_url})
+    return redirect(post.open_url)
 
 
 @require_POST
 def mark_job_applied(request, job_id):
-    post = get_object_or_404(JobPost, pk=job_id)
-    if post.status != JobPost.Status.APPLIED:
-        post.status = JobPost.Status.APPLIED
-        post.applied_at = timezone.now()
-        if post.seen_at is None:
-            post.seen_at = post.applied_at
-        post.save(update_fields=["status", "applied_at", "seen_at"])
-    return redirect("home")
+    _, error = _transition(job_id, JobPost.mark_applied)
+    return error or redirect("home")
+
+
+@require_POST
+def abandon_job_application(request, job_id):
+    _, error = _transition(job_id, JobPost.abandon_application)
+    return error or redirect("home")
+
+
+@require_POST
+def ignore_job(request, job_id):
+    _, error = _transition(job_id, JobPost.ignore)
+    return error or redirect("home")
+
+
+@require_POST
+def restore_job(request, job_id):
+    _, error = _transition(job_id, JobPost.restore)
+    return error or redirect("home")
 
 
 @require_POST
