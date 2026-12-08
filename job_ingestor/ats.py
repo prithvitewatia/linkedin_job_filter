@@ -279,14 +279,13 @@ class AshbyATSJobSource(AbstractATSJobSource):
         left out. A present value of the wrong type is a malformed response.
         """
         extra_info = {}
-        if "isRemote" in job_item:
-            is_remote = job_item["isRemote"]
-            if not isinstance(is_remote, bool):
-                raise TypeError(
-                    f"Ashby isRemote must be a boolean, got {is_remote!r} "
-                    f"for job {job_item.get('id')!r}"
-                )
+        is_remote = job_item.get("isRemote")  # nullable in Ashby's API
+        if isinstance(is_remote, bool):
             extra_info["is_remote"] = is_remote
+        elif is_remote is not None:
+            logger.warning(
+                "Ashby job %s: ignoring non-boolean isRemote %r",
+                job_item.get("id"), is_remote)
         return extra_info
 
 ATS_ADAPTERS = {
