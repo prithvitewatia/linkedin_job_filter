@@ -38,6 +38,8 @@ services:
       - ./job_ingestor:/app/job_ingestor
       - ./db.sqlite3:/data/db.sqlite3
       - ./media:/data/media/
+      - ./resumes:/app/resumes:ro
+      - ./profile:/app/profile:ro
       - ./staticfiles:/data/staticfiles
     command: >
       gunicorn linkedin_job_filter.wsgi:application

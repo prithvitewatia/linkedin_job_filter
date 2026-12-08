@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "job_ingestor",
     "job_classifier",
+    "job_agent",
 ]
 
 MIDDLEWARE = [
@@ -104,6 +105,12 @@ STORAGES = {
 # ATS jobs are kept only when located in, or remote from, one of these countries
 # (ISO 3166-1 alpha-2 codes). See job_ingestor/locations.py.
 ATS_ALLOWED_COUNTRY_CODES = ("IN",)
+
+# Applicant data used by the apply feature. Both are placed by the user and are
+# gitignored: PDF resumes in RESUMES_DIR, and the background document that
+# generated answers are grounded in.
+RESUMES_DIR = BASE_DIR / "resumes"
+BACKGROUND_PATH = BASE_DIR / "profile" / "background.md"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(DATA_DIR / "media"))

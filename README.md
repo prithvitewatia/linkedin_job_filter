@@ -169,6 +169,25 @@ Common formats are understood: "India Locations", "IN-Bengaluru", "Remote - OR"
 Bay Area". The filter
 applies to jobs fetched from now on; jobs already stored are not removed.
 
+### Applicant data
+
+The apply feature fills forms from data you provide. All of it is personal and gitignored.
+
+1. Create the folders next to `manage.py`: `mkdir -p resumes profile`.
+2. Put your resume PDF in `resumes/`, and the background document the answers are
+   grounded in at `profile/background.md`. Lines containing `TODO` must be filled in
+   or removed.
+3. In the admin (`/admin/`), create your **Applicant profile** (one row), register the
+   PDF under **Resumes** and mark it as the default, and add any **Saved answers**.
+   A saved answer is found again by its normalized question, so "Expected CTC?" and
+   "expected ctc" are the same entry.
+4. Check the setup with `docker compose exec web python manage.py check_apply_setup`.
+
+Questions about work authorization, sponsorship, demographics (EEO), disability,
+veteran status, salary and notice period are never generated: they use a saved
+answer or ask you. The rules are in `job_agent/questions.py`. Data is stored
+unencrypted in the local SQLite database.
+
 Check polling and classification activity with:
 
 ```bash
