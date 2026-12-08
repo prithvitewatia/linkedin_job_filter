@@ -58,6 +58,9 @@ class JobPost(models.Model):
         APPLIED = "applied", "Applied"
 
     url = models.URLField(max_length=2048, unique=True)
+    # Where the application form is reached. Blank for posts without one
+    # (for example uploaded LinkedIn posts).
+    apply_url = models.URLField(max_length=2048, blank=True)
     text = models.TextField()
     title = models.CharField(max_length=500, blank=True)
     company = models.CharField(max_length=255, blank=True)

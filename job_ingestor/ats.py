@@ -21,6 +21,7 @@ class NormalizedJob:
     location: str
     url: str
     description: str
+    apply_url: str
     extra_info: Optional[dict] = field(default_factory=dict)
 
     def __str__(self):
@@ -113,6 +114,8 @@ class GreenhouseATSJobSource(AbstractATSJobSource):
             "company": self.source_name,
             "location": job_item["location"]["name"].strip(),
             "url": job_item["absolute_url"],
+            # The application form is reached from the posting page itself.
+            "apply_url": job_item["absolute_url"],
             "description": description,
         }
         return valid, validated_data
@@ -192,6 +195,7 @@ class LeverATSJobSource(AbstractATSJobSource):
             "company": self.source_name.strip(),
             "location": job_item["categories"]["location"].strip(),
             "url": job_item["hostedUrl"].strip(),
+            "apply_url": job_item["applyUrl"].strip(),
             "extra_info": {
                 "is_remote": job_item.get("workplaceType").lower() == "remote",
             }
@@ -242,7 +246,7 @@ class AshbyATSJobSource(AbstractATSJobSource):
                 current_department = job_item["department"].lower()
                 if current_department not in value:
                     return False, {}
-            if job_item.get(key).lower() != value.lower():
+            elif job_item.get(key).lower() != value.lower():
                 return False, {}
         if job_item.get("isListed") is False:
             return False, {}
@@ -262,11 +266,28 @@ class AshbyATSJobSource(AbstractATSJobSource):
             "company": self.source_name.strip(),
             "location": job_item["location"].strip(),
             "url": job_item["jobUrl"].strip(),
-            "extra_info": {
-                "is_remote": job_item.get("isRemote") == "true",
-            }
+            "apply_url": job_item["applyUrl"].strip(),
+            "extra_info": self._extract_extra_info(job_item),
         }
         return valid, validated_data
+
+    @staticmethod
+    def _extract_extra_info(job_item):
+        """
+        Build extra_info from optional Ashby fields. Ashby omits a field when
+        the data is missing in Ashby, so an absent key means "unknown" and is
+        left out. A present value of the wrong type is a malformed response.
+        """
+        extra_info = {}
+        if "isRemote" in job_item:
+            is_remote = job_item["isRemote"]
+            if not isinstance(is_remote, bool):
+                raise TypeError(
+                    f"Ashby isRemote must be a boolean, got {is_remote!r} "
+                    f"for job {job_item.get('id')!r}"
+                )
+            extra_info["is_remote"] = is_remote
+        return extra_info
 
 ATS_ADAPTERS = {
     IngestionSource.Provider.GREENHOUSE: GreenhouseATSJobSource,

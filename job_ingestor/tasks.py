@@ -102,6 +102,7 @@ def poll_ats_source(source_id):
         # for all the ats providers
         for item in jobs:
             url = _canonical_job_url(item.url)
+            apply_url = _canonical_job_url(item.apply_url)
             post = JobPost.objects.filter(url=url).first()
             if post is None and item.external_id:
                 post = JobPost.objects.filter(
@@ -113,6 +114,7 @@ def poll_ats_source(source_id):
                     with transaction.atomic():
                         post = JobPost.objects.create(
                             url=url,
+                            apply_url=apply_url,
                             text=item.description,
                             title=item.title,
                             company=item.company,
@@ -135,6 +137,7 @@ def poll_ats_source(source_id):
                     ("title", item.title),
                     ("company", item.company),
                     ("location", item.location),
+                    ("apply_url", apply_url),
                 ):
                     if getattr(post, field) != value:
                         setattr(post, field, value)
