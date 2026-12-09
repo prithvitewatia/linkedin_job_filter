@@ -31,6 +31,6 @@ class IngestionSourceAdmin(admin.ModelAdmin):
 
 @admin.register(JobPost)
 class JobPostAdmin(admin.ModelAdmin):
-    list_display = ("id", "title", "company", "source", "status", "is_active", "created_at")
-    list_filter = ("status", "is_active", "source__provider")
+    list_display = ("id", "title", "company", "source", "is_active", "created_at")
+    list_filter = ("is_active", "source__provider")
     search_fields = ("title", "company", "url", "text")

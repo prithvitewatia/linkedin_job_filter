@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ApplicantProfile, Resume, SavedAnswer
+from .models import Application, ApplicantProfile, Resume, SavedAnswer, Tracking
 
 
 @admin.register(ApplicantProfile)
@@ -29,3 +29,18 @@ class SavedAnswerAdmin(admin.ModelAdmin):
     def category(self, obj):
         # An unsaved row on the "add" page has no question yet.
         return obj.category if obj and obj.question else "-"
+
+
+@admin.register(Tracking)
+class TrackingAdmin(admin.ModelAdmin):
+    list_display = ("post", "status", "applied_at", "ignored_at")
+    list_filter = ("status",)
+    search_fields = ("post__title", "post__company", "notes")
+    raw_id_fields = ("post",)
+
+
+@admin.register(Application)
+class ApplicationAdmin(admin.ModelAdmin):
+    list_display = ("post", "mode", "status", "opened_at", "closed_at")
+    list_filter = ("mode", "status")
+    raw_id_fields = ("post",)

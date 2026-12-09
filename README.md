@@ -22,6 +22,14 @@ The scan page shows batch progress and processing results while the Celery worke
 
 ![RoleRadar classification progress](assets/classifying_job_submitted.png)
 
+## How the apps fit together
+
+Jobs flow one way through three Django apps, and each depends only on the ones before it:
+
+1. `job_ingestor` fetches jobs (ATS APIs and uploaded posts) and stores them.
+2. `job_classifier` scores each job against your preferences.
+3. `job_agent` owns everything about applying: the job tracker (New, Applying, Applied, Ignored, notes), application attempts, and your applicant data.
+
 ## Features
 
 - **Local-first classification:** job posts are classified with Ollama running on your machine; Qwen3:8B is the default model.
@@ -240,6 +248,7 @@ Run Django tests through Django's test runner so project settings and the app re
 ```bash
 uv run python manage.py test job_classifier.tests -v 2
 uv run python manage.py test job_ingestor -v 2
+uv run python manage.py test job_agent -v 2
 uv run python manage.py test -v 2
 ```
 
