@@ -11,6 +11,7 @@ services:
       - ./linkedin_job_filter:/app/linkedin_job_filter
       - ./job_classifier:/app/job_classifier
       - ./job_ingestor:/app/job_ingestor
+      - ./job_agent:/app/job_agent
       - ./db.sqlite3:/data/db.sqlite3
       - ./media:/data/media/
       - ./staticfiles:/data/staticfiles
@@ -36,6 +37,7 @@ services:
       - ./linkedin_job_filter:/app/linkedin_job_filter
       - ./job_classifier:/app/job_classifier
       - ./job_ingestor:/app/job_ingestor
+      - ./job_agent:/app/job_agent
       - ./db.sqlite3:/data/db.sqlite3
       - ./media:/data/media/
       - ./resumes:/app/resumes:ro
@@ -61,6 +63,7 @@ services:
       - ./linkedin_job_filter:/app/linkedin_job_filter
       - ./job_classifier:/app/job_classifier
       - ./job_ingestor:/app/job_ingestor
+      - ./job_agent:/app/job_agent
       - ./db.sqlite3:/data/db.sqlite3
       - ./media:/data/media/
     command: celery -A linkedin_job_filter worker --loglevel=info
@@ -81,6 +84,7 @@ services:
       - ./linkedin_job_filter:/app/linkedin_job_filter
       - ./job_classifier:/app/job_classifier
       - ./job_ingestor:/app/job_ingestor
+       - ./job_agent:/app/job_agent
       - ./db.sqlite3:/data/db.sqlite3
     command: celery -A linkedin_job_filter beat --loglevel=info
     depends_on:
