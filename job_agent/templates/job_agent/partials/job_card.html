@@ -14,8 +14,8 @@
       {% if job.reason %}<p class="job-reason">{{ job.reason }}</p>{% endif %}
       <div class="job-card-meta">
         <span>Added {{ job.post.created_at|date:"M j, Y" }}</span>
-        {% if stage == "applied" and job.post.applied_at %}<span>Applied {{ job.post.applied_at|date:"M j, Y" }}</span>{% endif %}
-        {% if stage == "ignored" and job.post.ignored_at %}<span>Ignored {{ job.post.ignored_at|date:"M j, Y" }}</span>{% endif %}
+        {% if stage == "applied" and job.post.tracking.applied_at %}<span>Applied {{ job.post.tracking.applied_at|date:"M j, Y" }}</span>{% endif %}
+        {% if stage == "ignored" and job.post.tracking.ignored_at %}<span>Ignored {{ job.post.tracking.ignored_at|date:"M j, Y" }}</span>{% endif %}
       </div>
       {% if stage == "new" %}
       <div class="job-actions">
@@ -50,11 +50,11 @@
         </form>
       </div>
       {% endif %}
-      <details class="notes-panel" {% if job.post.notes %}open{% endif %}>
-        <summary>{% if job.post.notes %}Edit note{% else %}Add a note{% endif %}</summary>
+      <details class="notes-panel" {% if job.post.tracking.notes %}open{% endif %}>
+        <summary>{% if job.post.tracking.notes %}Edit note{% else %}Add a note{% endif %}</summary>
         <form method="post" action="{% url 'job-update-notes' job.post.pk %}" class="notes-form">
           {% csrf_token %}
-          <textarea name="notes" rows="2" placeholder="Add a reminder, contact name, salary details, or follow-up...">{{ job.post.notes }}</textarea>
+          <textarea name="notes" rows="2" placeholder="Add a reminder, contact name, salary details, or follow-up...">{{ job.post.tracking.notes }}</textarea>
           <button class="button button-note" type="submit">Save note</button>
         </form>
       </details>

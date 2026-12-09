@@ -3,6 +3,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.utils import timezone
 
 from .questions import classify_question, normalize_question
 
@@ -123,3 +124,115 @@ class SavedAnswer(models.Model):
 
     def __str__(self):
         return self.question[:80]
+
+
+class InvalidStatusTransition(Exception):
+    """Raised when a job is not in a status the requested action starts from."""
+
+
+class Tracking(models.Model):
+    """Where a job stands for the user. A job with no row is New with no notes.
+
+    Rows are created when the user first acts on a job or adds a note.
+    """
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        APPLYING = "applying", "Applying"
+        APPLIED = "applied", "Applied"
+        IGNORED = "ignored", "Ignored"
+
+    post = models.OneToOneField(
+        "job_ingestor.JobPost", on_delete=models.CASCADE, related_name="tracking"
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW)
+    notes = models.TextField(blank=True)
+    applied_at = models.DateTimeField(null=True, blank=True)
+    ignored_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status"], name="tracking_status_idx")]
+
+    def __str__(self):
+        return f"{self.post} ({self.get_status_display()})"
+
+    def _require_status(self, *allowed):
+        if self.status not in allowed:
+            raise InvalidStatusTransition(
+                f"Job {self.post_id} is {self.status!r}, expected one of {sorted(allowed)}"
+            )
+
+    def _close_application(self, status):
+        """Close this job's open application. It must exist."""
+        application = Application.objects.get(post_id=self.post_id, status=Application.Status.OPENED)
+        application.status = status
+        application.closed_at = timezone.now()
+        application.save(update_fields=["status", "closed_at"])
+
+    # Status transitions. Call inside ``transaction.atomic`` on a row locked with
+    # ``select_for_update`` so two requests cannot both pass the status check.
+
+    def start_application(self):
+        self._require_status(self.Status.NEW)
+        Application.objects.create(post_id=self.post_id, mode=Application.Mode.MANUAL)
+        self.status = self.Status.APPLYING
+        self.save(update_fields=["status"])
+
+    def mark_applied(self):
+        self._require_status(self.Status.APPLYING)
+        self._close_application(Application.Status.SUBMITTED)
+        self.status = self.Status.APPLIED
+        self.applied_at = timezone.now()
+        self.save(update_fields=["status", "applied_at"])
+
+    def abandon_application(self):
+        self._require_status(self.Status.APPLYING)
+        self._close_application(Application.Status.ABORTED)
+        self.status = self.Status.NEW
+        self.save(update_fields=["status"])
+
+    def ignore(self):
+        self._require_status(self.Status.NEW)
+        self.status = self.Status.IGNORED
+        self.ignored_at = timezone.now()
+        self.save(update_fields=["status", "ignored_at"])
+
+    def restore(self):
+        self._require_status(self.Status.IGNORED)
+        self.status = self.Status.NEW
+        self.ignored_at = None
+        self.save(update_fields=["status", "ignored_at"])
+
+
+class Application(models.Model):
+    """One attempt to apply to a job. Manual attempts are confirmed by the user,
+    because the app cannot observe a submit on a third-party site."""
+
+    class Mode(models.TextChoices):
+        MANUAL = "manual", "Manual"
+
+    class Status(models.TextChoices):
+        OPENED = "opened", "Opened"
+        SUBMITTED = "submitted", "Submitted"
+        ABORTED = "aborted", "Aborted"
+
+    post = models.ForeignKey(
+        "job_ingestor.JobPost", on_delete=models.CASCADE, related_name="applications"
+    )
+    mode = models.CharField(max_length=16, choices=Mode.choices, default=Mode.MANUAL)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPENED)
+    opened_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-opened_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["post"],
+                condition=models.Q(status="opened"),
+                name="agent_one_open_application_per_post",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.post} ({self.get_status_display()})"

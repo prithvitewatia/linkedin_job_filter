@@ -40,25 +40,25 @@
   </div>
   <section class="job-stage-panel is-active" id="panel-new" role="tabpanel" aria-labelledby="tab-new" data-stage-panel="new">
     {% if new_jobs %}
-      <div class="job-list">{% for job in new_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="new" %}{% endfor %}</div>
+      <div class="job-list">{% for job in new_jobs %}{% include "job_agent/partials/job_card.html" with job=job stage="new" %}{% endfor %}</div>
     {% else %}<div class="stage-empty">No new jobs right now. Scan more posts to find opportunities.</div>{% endif %}
   </section>
 
   <section class="job-stage-panel" id="panel-applying" role="tabpanel" aria-labelledby="tab-applying" data-stage-panel="applying" hidden>
     {% if applying_jobs %}
-      <div class="job-list">{% for job in applying_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="applying" %}{% endfor %}</div>
+      <div class="job-list">{% for job in applying_jobs %}{% include "job_agent/partials/job_card.html" with job=job stage="applying" %}{% endfor %}</div>
     {% else %}<div class="stage-empty">Jobs you start applying to will appear here until you mark them as applied.</div>{% endif %}
   </section>
 
   <section class="job-stage-panel" id="panel-applied" role="tabpanel" aria-labelledby="tab-applied" data-stage-panel="applied" hidden>
     {% if applied_jobs %}
-      <div class="job-list">{% for job in applied_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="applied" %}{% endfor %}</div>
+      <div class="job-list">{% for job in applied_jobs %}{% include "job_agent/partials/job_card.html" with job=job stage="applied" %}{% endfor %}</div>
     {% else %}<div class="stage-empty">Jobs marked as applied will be tracked here.</div>{% endif %}
   </section>
 
   <section class="job-stage-panel" id="panel-ignored" role="tabpanel" aria-labelledby="tab-ignored" data-stage-panel="ignored" hidden>
     {% if ignored_jobs %}
-      <div class="job-list">{% for job in ignored_jobs %}{% include "job_ingestor/partials/job_card.html" with job=job stage="ignored" %}{% endfor %}</div>
+      <div class="job-list">{% for job in ignored_jobs %}{% include "job_agent/partials/job_card.html" with job=job stage="ignored" %}{% endfor %}</div>
     {% else %}<div class="stage-empty">Jobs you ignore will be listed here so you can restore them.</div>{% endif %}
   </section>
 </section>
