@@ -14,7 +14,7 @@ services:
       - ./job_agent:/app/job_agent
       - ./db.sqlite3:/data/db.sqlite3
       - ./media:/data/media/
-      - ./staticfiles:/data/staticfiles
+      - ./staticfiles:/app/staticfiles
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput"
@@ -42,7 +42,7 @@ services:
       - ./media:/data/media/
       - ./resumes:/app/resumes:ro
       - ./profile:/app/profile:ro
-      - ./staticfiles:/data/staticfiles
+      - ./staticfiles:/app/staticfiles
     command: >
       gunicorn linkedin_job_filter.wsgi:application
       --bind=0.0.0.0:8000 --workers=2 --timeout=120 --reload

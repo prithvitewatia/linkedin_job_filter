@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-Setup and architecture are in `README.md`. These rules apply to every change.
+Setup and architecture are in `README.md`. The current state, decisions and roadmap are in `docs/project-status.md`: read it before starting work, and update it in the same change when you change what exists or what is planned. These rules apply to every change.
 
 ## Code quality
 
