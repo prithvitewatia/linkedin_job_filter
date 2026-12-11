@@ -111,6 +111,12 @@ ATS_ALLOWED_COUNTRY_CODES = ("IN",)
 # generated answers are grounded in.
 RESUMES_DIR = BASE_DIR / "resumes"
 BACKGROUND_PATH = BASE_DIR / "profile" / "background.md"
+QUESTION_ANSWER_HISTORY_PATH = BASE_DIR / "profile" / "question_answer_history.md"
+
+# Shared secret the assisted apply observer (scripts/apply_observer.py) and the
+# Claude Code sessions it starts send as "Authorization: Bearer <token>".
+# The observer endpoints refuse every request while it is unset.
+ASSISTED_APPLY_TOKEN = os.getenv("ASSISTED_APPLY_TOKEN")
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(DATA_DIR / "media"))

@@ -19,9 +19,9 @@
       </div>
       {% if stage == "new" %}
       <div class="job-actions">
-        <form class="open-job-form" method="post" action="{% url 'job-apply' job.post.pk %}" target="_blank">
+        <form method="post" action="{% url 'job-apply' job.post.pk %}">
           {% csrf_token %}
-          <button class="button button-apply" type="submit">Apply <span aria-hidden="true">↗</span></button>
+          <button class="button button-apply" type="submit" title="Queue for the assisted apply observer">Apply</button>
         </form>
         <form method="post" action="{% url 'job-ignore' job.post.pk %}">
           {% csrf_token %}
@@ -29,6 +29,11 @@
         </form>
       </div>
       {% elif stage == "applying" %}
+      {% with application=job.post.tracking.open_application %}
+      {% if application.mode == "assisted" %}
+      <p class="agent-status">{% if application.claimed_at %}◉ The agent is filling the form. Review it in the terminal, submit it yourself, then reply "submitted".{% else %}⏳ Queued. Waiting for the apply observer to pick it up.{% endif %}</p>
+      {% endif %}
+      {% endwith %}
       <div class="job-actions">
         <form method="post" action="{% url 'job-mark-applied' job.post.pk %}">
           {% csrf_token %}

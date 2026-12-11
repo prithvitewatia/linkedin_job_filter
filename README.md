@@ -11,8 +11,9 @@ RoleRadar is a local-first job search assistant. It collects job posts from comp
 - **Department filter.** Limits each company to the departments you care about, for example engineering.
 - **Local classification.** A local [Ollama](https://ollama.com) model (`qwen3:8b` by default) decides whether each post is a real opening and whether it is relevant to you. Only relevant openings reach your shortlist, sorted by confidence.
 - **Manual upload.** Paste job posts you find elsewhere, such as on LinkedIn, into a text file and upload it. RoleRadar classifies them in the background and shows progress.
-- **Application tracker.** Each job is New, Applying, Applied or Ignored. Apply opens the application form and moves the job to Applying; mark it Applied once you submit. Add notes to any job.
-- **Applicant data.** Keep your profile, resumes and saved answers to common application questions in one place, ready for the assisted apply feature that is in development.
+- **Application tracker.** Each job is New, Applying, Applied or Ignored. Add notes to any job.
+- **Assisted apply.** Apply queues a job. An observer on your computer starts a Claude Code session for it, which fills in the application form in a browser and stops for your review. You submit the form yourself, and the job is marked Applied.
+- **Applicant data.** Keep your profile, resumes, background document and saved answers to common application questions in one place.
 - **No duplicates.** Repeated polls update existing jobs instead of creating copies. A job whose description changes is classified again.
 
 ![Uploading job posts](assets/scan_posts.png)
@@ -131,6 +132,24 @@ The batch page shows progress, duplicates and errors for each post.
    ```
 
 Questions about work authorization, sponsorship, demographics, disability, veteran status, salary and notice period are never answered automatically: they use a saved answer or ask you. All of this data is personal, is excluded from git, and is stored unencrypted in the local database.
+
+### Apply with the assisted apply observer
+
+Apply moves a job to Applying and queues it. The observer runs on the host, outside Docker, and fills one job at a time.
+
+1. Install [Claude Code](https://claude.com/claude-code) on the host and add the Playwright MCP server to it.
+2. Set `ASSISTED_APPLY_TOKEN` in `.env` (generate one with `openssl rand -hex 32`), then run `docker compose up -d` so the web app picks it up. If the web app is not published on port 8000, also set `APPLY_OBSERVER_URL` in `.env`, for example `http://localhost:8001`.
+3. Start the observer from the project folder:
+
+   ```bash
+   python3 scripts/apply_observer.py
+   ```
+
+The observer waits on the app, and Redis wakes it the moment you press Apply, so it reacts almost instantly. The tracker then shows the job in Applying as queued, and as being filled once a session starts. For each job it opens a new Claude Code session in the same terminal. The session fills in the form and asks you anything it cannot find in `profile/background.md` or your resume. When it prints "FORM FILLED. REQUESTING REVIEW", review the form, submit it yourself, close the browser and reply `submitted` (or `abort` to send the job back to New). The observer then closes the session and moves on to the next job.
+
+The prompt starts with the rules, `profile/background.md` and `profile/question_answer_history.md` (answers you gave earlier), which are the same for every job, and ends with the job. The session appends any answer you give it to `question_answer_history.md`. The observer starts each session with `--exclude-dynamic-system-prompt-sections`, and with `--model` and `--effort` if you set `CLAUDE_MODEL` and `CLAUDE_EFFORT` in `.env` (`CLAUDE_EXTRA_ARGS` adds more flags). Claude Code saves a transcript of every session, which includes your answers, so the observer deletes it once the job closes; set `KEEP_SESSION_TRANSCRIPTS=1` to keep it.
+
+If a session ends before you reply, the observer stops. The job stays in Applying, and the observer picks it up first the next time it runs. You can also use **Mark as applied** or **Didn't apply** on the tracker at any time.
 
 ### Change the model
 

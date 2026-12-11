@@ -1,6 +1,6 @@
 # Project status and roadmap
 
-Read this before starting work, and update it in the same change when you change what exists or what is planned. Last verified against `main` at `6f5fd88` on 2026-12-11. If the code and this file disagree, the code is right: fix this file.
+Read this before starting work, and update it in the same change when you change what exists or what is planned. Last verified against branch `agent/assisted-apply` (based on `a4987fd`) on 2026-12-11. If the code and this file disagree, the code is right: fix this file.
 
 ## Rules from the owner
 
@@ -30,8 +30,8 @@ Jobs flow one way through three Django apps. Each depends only on the ones befor
 
 ### job_agent (tracker and applicant data)
 - Tracker page at `/` (view `job_agent.views.home`): tabs New, Applying, Applied, Ignored, with notes per job. A job with no `Tracking` row is New.
-- Actions (POST, under `/agent/jobs/<id>/`): Apply (opens `open_url`, status Applying, creates a manual `Application`), Mark applied, Abandon (back to New), Ignore, Restore, notes. Transitions run in `transaction.atomic` on a row locked with `select_for_update`; an invalid transition returns HTTP 409.
-- Models: `Tracking` (one row per job, current state), `Application` (one attempt: mode `manual`, status `opened/submitted/aborted`; a unique constraint allows one open application per job), `ApplicantProfile` (single row), `Resume` (PDF file name inside `resumes/`, one default), `SavedAnswer` (keyed by normalized question). All are in the Django admin.
+- Actions (POST, under `/agent/jobs/<id>/`): Apply (status Applying, queues an assisted `Application` for the observer; see Assisted apply below), Mark applied, Abandon (back to New), Ignore, Restore, notes. Transitions run in `transaction.atomic` on a row locked with `select_for_update`; an invalid transition returns HTTP 409.
+- Models: `Tracking` (one row per job, current state), `Application` (one attempt: mode `manual` or `assisted`, status `opened/submitted/aborted`, `claimed_at` for assisted ones; a unique constraint allows one open application per job), `ApplicantProfile` (single row), `Resume` (PDF file name inside `resumes/`, one default), `SavedAnswer` (keyed by normalized question). All are in the Django admin.
 - `questions.py`: `normalize_question` and `classify_question` (restricted, fixed, free text), plain code, restricted checked first. `background.py` loads `profile/background.md` and refuses `TODO` lines. `check_apply_setup` checks profile, default resume and background document.
 - Apply tracking moved here from `job_ingestor` (migrations `job_ingestor/0006` to `0010`, `job_agent/0002` and `0003`). The owner has applied them on his database.
 
@@ -43,15 +43,27 @@ Claude Code on the owner's Mac, with the Playwright MCP browser and a written pr
 - Code rule gaps found with real questions: the bare label "Race" classifies as free text; consents (for example "I consent to AI evaluating my candidacy") have no category; yes/no experience questions ("Have you built developer tools?") are claims about the user, not profile fields.
 - The agent followed written instructions in `profile/background.md` (for example the Gurugram or Noida location rule) over the database profile.
 
-## [Feature to start]: Integrate assisted apply into the app (in the job_agent)
+## Assisted apply (in progress)
 
-Direction decided by the owner: an agent in Claude Code on his Mac drives a Playwright browser, fills the form from his data and stops for his review. He solves captchas and presses Submit. No API key; no unattended runs. Items below are proposals unless stated.
+Direction decided by the owner: an agent in Claude Code on his Mac drives a Playwright browser, fills the form from his data and stops for his review. He solves captchas and presses Submit. No API key; no unattended runs.
 
-- When the user clicks the apply button, the job apply url is passed to a prompt template and a process for applying to the job is started.
-- Needs to discuss with claude, what is the best way to achieve this, because during applying, job needs to moved into applying state,
-  claude needs to process the form and after job is submitted by the user, it needs to be mark applied 
-  (so a communication channel between the job_agent and claude code)
+Flow, decided by the owner on 2026-12-11:
+1. Apply on the tracker replaces the old manual flow. It moves the job to Applying and creates an `Application` with mode `assisted`. No browser opens from the web UI.
+2. The observer, `scripts/apply_observer.py`, runs on the host. It long-polls: `POST /agent/assisted/claim/?wait=25` returns a claimed but unfinished application first, otherwise the oldest queued one, and sets `claimed_at`. If none is waiting, the request subscribes to the Redis channel `job_agent:assisted_queued` (`job_agent/wakeup.py`) and waits for up to `wait` seconds (maximum 30). `Tracking.start_application` publishes to that channel after commit, so an Apply click wakes the request in about 0.1 s. The channel is only a hint and the database stays the source of truth: the request also re-checks the database every 5 seconds, so a lost hint delays a job but never loses it. With Redis down, a claim that waits and Apply both return 503 with the cause (Apply's job stays queued). `web` runs gunicorn with `--threads=4` so a waiting claim does not block the UI.
+3. The observer starts a fresh interactive `claude` session per job, in the project root, with a prompt rendered from `job_agent/templates/job_agent/apply_prompt.txt` (based on the spike prompt). The prompt's paths are relative to the project root because the web app runs in Docker.
+4. The owner reviews the form, submits it, closes the browser and replies "submitted" (or "abort"). The session runs the curl command in its prompt, `POST /agent/assisted/applications/<id>/submitted/` (`mark_applied`) or `.../abort/` (`abandon_application`).
+5. The observer checks `GET /agent/assisted/applications/<id>/` every second. Once the application is closed, it ends the session and waits for the next job. If the session ends before the job is reported, the observer stops; the job stays in Applying and is picked up first on the next run.
 
+The endpoints are CSRF-exempt and require `Authorization: Bearer <ASSISTED_APPLY_TOKEN>`, which is shared through `.env`. They return 503 while the token is unset.
+
+Session cost and privacy: the prompt (`job_agent/templates/job_agent/apply_prompt.txt`) puts what is the same for every job first (rules, the contents of `profile/background.md`, the contents of `profile/question_answer_history.md`) and the job last (URL, company, title, report addresses), so the model's prompt cache can reuse the start. The observer starts each session with `--session-id`, `--exclude-dynamic-system-prompt-sections` and optionally `--model`, `--effort` and `CLAUDE_EXTRA_ARGS`, and deletes the session's saved transcript (`~/.claude/projects/<project dir>/<id>.jsonl`) when the job closes unless `KEEP_SESSION_TRANSCRIPTS=1`. The claim returns 409 if `background.md` is missing, empty or has TODO placeholders, before claiming. Not measured: how much caching actually saves in a real session, and which model and effort suit form filling.
+
+Done (phase 1): the Apply click lands on the Applying tab, and the job card shows "Queued" or "The agent is filling the form"; `assisted` mode, `claimed_at` (migration `job_agent/0004`), the endpoints in `job_agent/views.py` and `job_agent/assisted.py`, the prompt template, the observer and the README section. Not yet run with real Claude Code and a live form; it was verified with a stand-in for `claude`.
+
+Next (phase 2, proposals):
+- Wrap the endpoints in an MCP server so the session calls tools instead of curl.
+- Try server-sent events: an SSE endpoint can listen on the same Redis channel through `wakeup.subscribe()`, replacing the held claim request. The owner wants to compare it with the current approach.
+- Fix the `classify_question` gaps found in the spike (bare "Race", consents, yes/no experience questions).
 
 ## Other documents 
 
