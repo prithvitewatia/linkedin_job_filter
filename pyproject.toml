@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["job_ingestor", "job_classifier", "linkedin_job_filter"]
+include = ["job_ingestor", "job_classifier", "job_agent", "linkedin_job_filter"]
 
 [dependency-groups]
 dev = [

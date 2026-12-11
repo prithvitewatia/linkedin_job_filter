@@ -84,7 +84,7 @@ services:
       - ./linkedin_job_filter:/app/linkedin_job_filter
       - ./job_classifier:/app/job_classifier
       - ./job_ingestor:/app/job_ingestor
-       - ./job_agent:/app/job_agent
+      - ./job_agent:/app/job_agent
       - ./db.sqlite3:/data/db.sqlite3
     command: celery -A linkedin_job_filter beat --loglevel=info
     depends_on:
