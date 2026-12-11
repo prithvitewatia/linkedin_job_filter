@@ -235,3 +235,8 @@ company_all_dept.csv
 # Personal applicant data (apply feature)
 /resumes/
 /profile/background.md
+helper_scripts/
+media/
+profile/
+staticfiles/
+.playwright-mcp
