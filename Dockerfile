@@ -11,6 +11,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.5 /uv /uvx /bin/
 COPY pyproject.toml README.md LICENSE.md ./
 COPY job_classifier ./job_classifier
 COPY job_ingestor ./job_ingestor
+COPY job_agent ./job_agent
 COPY linkedin_job_filter ./linkedin_job_filter
 COPY manage.py ./
 
