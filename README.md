@@ -1,213 +1,115 @@
 # RoleRadar
 
-A local-first tool for finding backend and platform engineering opportunities without spending hours manually scanning job posts. RoleRadar uses a local Ollama model to classify posts and gives you a focused shortlist to review.
+RoleRadar is a local-first job search assistant. It collects job posts from company job boards, uses a language model running on your own machine to pick out the ones that match what you are looking for, and gives you one place to track every application. No job data or personal data leaves your computer.
 
-## See it in action
+![RoleRadar job tracker](assets/home.png)
 
-### Job shortlist
+## Capabilities
 
-The dashboard brings classified opportunities into one place, sorted by classification confidence. Review the post, track its status, and keep notes as you work through applications.
+- **Automatic job collection.** Polls public job boards on Greenhouse, Lever (US and EU) and Ashby every six hours, or on demand from the admin. A starter list of companies is included, and you can add any company that uses these boards.
+- **Location filter.** Keeps only jobs located in, or open remotely to, the countries you choose (India by default). It understands free-text locations such as "IN-Bengaluru", "Remote - India" or "Gurugram, Haryana".
+- **Department filter.** Limits each company to the departments you care about, for example engineering.
+- **Local classification.** A local [Ollama](https://ollama.com) model (`qwen3:8b` by default) decides whether each post is a real opening and whether it is relevant to you. Only relevant openings reach your shortlist, sorted by confidence.
+- **Manual upload.** Paste job posts you find elsewhere, such as on LinkedIn, into a text file and upload it. RoleRadar classifies them in the background and shows progress.
+- **Application tracker.** Each job is New, Applying, Applied or Ignored. Apply opens the application form and moves the job to Applying; mark it Applied once you submit. Add notes to any job.
+- **Applicant data.** Keep your profile, resumes and saved answers to common application questions in one place, ready for the assisted apply feature that is in development.
+- **No duplicates.** Repeated polls update existing jobs instead of creating copies. A job whose description changes is classified again.
 
-![RoleRadar home dashboard](assets/home.png)
+![Uploading job posts](assets/scan_posts.png)
 
-### Upload posts for classification
+## Requirements
 
-Upload a UTF-8 text file containing job posts. RoleRadar creates an ingestion batch and processes it in the background.
+- Docker Engine with the Docker Compose plugin, or Docker Desktop (macOS or Linux).
+- [Ollama](https://ollama.com) installed and running on the host, with enough free memory and disk space for the model.
 
-![RoleRadar post upload page](assets/scan_posts.png)
+RoleRadar's web app, background workers and Redis run in Docker. Ollama runs directly on the host so it can use the host's hardware acceleration.
 
-### Follow classification progress
+## Set up
 
-The scan page shows batch progress and processing results while the Celery worker classifies posts.
+1. Download the model:
 
-![RoleRadar classification progress](assets/classifying_job_submitted.png)
+   ```bash
+   ollama pull qwen3:8b
+   ```
 
-## How the apps fit together
+2. Clone the repository and create the environment file:
 
-Jobs flow one way through three Django apps, and each depends only on the ones before it:
+   ```bash
+   git clone https://github.com/prithvitewatia/linkedin_job_filter.git
+   cd linkedin_job_filter
+   cp .env.example .env
+   ```
 
-1. `job_ingestor` fetches jobs (ATS APIs and uploaded posts) and stores them.
-2. `job_classifier` scores each job against your preferences.
-3. `job_agent` owns everything about applying: the job tracker (New, Applying, Applied, Ignored, notes), application attempts, and your applicant data.
+3. Generate a secret key with `openssl rand -hex 32` and set it as `DJANGO_SECRET_KEY` in `.env`.
 
-## Features
+4. Create the database file and the folders for your personal data:
 
-- **Local-first classification:** job posts are classified with Ollama running on your machine; Qwen3:8B is the default model.
-- **Focused shortlist:** relevant hiring posts are surfaced on the dashboard.
-- **Application tracking:** Apply opens the job's application form (or the post, for LinkedIn uploads) and moves it to Applying; mark it Applied once you submit, or Ignore jobs you do not want. Add notes to any job.
-- **Background ingestion:** Celery processes uploaded batches asynchronously.
-- **Duplicate protection:** Redis locks reduce duplicate work, with a database uniqueness constraint as the final guard.
+   ```bash
+   touch db.sqlite3
+   mkdir -p media resumes profile
+   ```
 
-## Local Docker installation (macOS and Linux)
+   The database file must exist before the first start. Otherwise Docker creates a folder named `db.sqlite3` and the app cannot open its database.
 
-RoleRadar runs its Django web application, Celery worker, and Redis in Docker. Ollama runs natively on the host so it can use the host's available hardware acceleration.
+5. On Linux only, make Ollama reachable from Docker: set Ollama's `OLLAMA_HOST` so it listens on an address the Docker network can reach (not only `127.0.0.1`), restart Ollama, and use a firewall so the port is reachable only from Docker, never from the internet. On macOS, Docker Desktop reaches Ollama on the host without changes.
 
-### Prerequisites
+6. Start RoleRadar:
 
-- Docker Engine with the Docker Compose plugin, or Docker Desktop.
-- Ollama installed and running on the host.
-- Enough free disk space and memory for the Qwen3:8B model.
+   ```bash
+   docker compose up --build -d
+   ```
 
-Install Ollama from [ollama.com](https://ollama.com), start it, and download the model:
+7. Create an admin account:
 
-```bash
-ollama pull qwen3:8b
-```
+   ```bash
+   docker compose exec web python manage.py createsuperuser
+   ```
 
-### Configure
+8. Load the starter list of companies and their engineering department filters:
 
-Clone the repository and create the local environment file:
+   ```bash
+   docker compose exec web python manage.py initalize_ingestion_sources
+   docker compose exec web python manage.py add_post_filter_departments
+   ```
 
-```bash
-git clone https://github.com/prithvitewatia/linkedin_job_filter.git
-cd linkedin_job_filter
-cp .env.example .env
-```
+## Run
 
-Generate a secret key:
+| What | Where |
+|---|---|
+| Job tracker | [http://localhost:8000](http://localhost:8000) |
+| Upload job posts | [http://localhost:8000/ingest/](http://localhost:8000/ingest/) |
+| Admin (companies, applicant data) | [http://localhost:8000/admin/](http://localhost:8000/admin/) |
+| Background task monitor (Flower) | [http://localhost:5555](http://localhost:5555) |
 
-```bash
-openssl rand -hex 32
-```
-
-Edit `.env` and replace `DJANGO_SECRET_KEY` with the generated value.
-
-### Start RoleRadar
-
-```bash
-docker compose up --build -d
-```
-
-Open [http://localhost:8000](http://localhost:8000).
-Monitor Celery workers and tasks in Flower at [http://localhost:5555](http://localhost:5555).
-
-Check service status and logs:
-
-```bash
-docker compose ps
-docker compose logs -f web worker
-```
-
-Stop the application:
-
-```bash
-docker compose down
-```
-
-Application data (SQLite database and uploaded files) is stored in the `roleradar_data` Docker volume and remains available when containers are recreated or the application image is rebuilt. To remove the application and its data permanently, use `docker compose down -v`.
-
-### Ollama connectivity
-
-The Compose configuration points containers to `http://host.docker.internal:11434`.
-
-- **macOS:** Docker Desktop provides `host.docker.internal`.
-- **Linux:** Compose adds the host-gateway name. Ollama must listen on an address reachable from Docker rather than only on the loopback interface. Configure the Ollama service's `OLLAMA_HOST` accordingly, restart Ollama, and use a host firewall to restrict access to the Docker bridge/network. Do not expose the Ollama port to the public internet.
-
-If you use a different Ollama endpoint or model, change `OLLAMA_HOST` or `OLLAMA_MODEL` in `.env`, then recreate the services:
+Start, stop and inspect the services:
 
 ```bash
 docker compose up -d
+docker compose down
+docker compose ps
+docker compose logs -f web worker beat
 ```
 
-### Back up and restore
+Your data stays in the project folder: the database in `db.sqlite3`, uploaded files in `media/`, and your applicant data in `resumes/` and `profile/`. It survives rebuilding and recreating the containers.
 
-Create a backup by stopping the services and archiving the named volume, or copy the SQLite database and media directory from the volume while the application is stopped. Keep backups outside Docker so they survive volume removal.
+### Add a company
 
-## Automatic ATS ingestion (MVP)
+In the admin, add an **Ingestion source** with the company's name, its provider and its board slug, taken from the URL of its job board:
 
-RoleRadar can poll public job boards from Greenhouse, Lever (US and EU), and
-Ashby. These are read-only public job-posting endpoints; RoleRadar does not
-log in to career sites or submit applications.
-
-### Configure a company source
-
-Create an admin account:
-
-```bash
-docker compose exec web python manage.py createsuperuser
-```
-
-Open [http://localhost:8000/admin/](http://localhost:8000/admin/) and add an
-**Ingestion source** with:
-
-- **Name:** company display name (for example, Acme).
-- **Provider:** Greenhouse, Lever, Lever (EU), or Ashby.
-- **Board slug:** the company identifier from its ATS career-page URL.
-
-Examples:
-
-| Career-page URL | Provider | Board slug |
+| Job board URL | Provider | Board slug |
 |---|---|---|
 | `https://boards.greenhouse.io/stripe` | Greenhouse | `stripe` |
-| `https://jobs.lever.co/palantir` | Lever | `palantir` |
+| `https://jobs.lever.co/paytm` | Lever | `paytm` |
 | `https://jobs.eu.lever.co/example` | Lever (EU) | `example` |
 | `https://jobs.ashbyhq.com/linear` | Ashby | `linear` |
 
-Save the source, select it in the Ingestion sources list, and choose
-**Poll selected ATS sources now** from the admin action menu to run an
-immediate poll. Active sources are also polled automatically every six hours
-by the Celery Beat service.
+To poll it straight away, select it in the list and choose **Poll selected ATS sources now**. Otherwise it is polled with the others every six hours. The admin shows each source's last check, last success and last error. Clear **Active** to pause a source.
 
-New jobs are persisted first and classified asynchronously by the existing
-Ollama classifier. Repeated polls update the last-seen timestamp instead of
-creating duplicate records. URLs have common tracking parameters removed
-before matching; source-provided job IDs are also used for matching within
-the same board. A changed description invalidates the previous classification
-and queues a fresh one.
+The countries jobs are kept for are set in `ATS_ALLOWED_COUNTRY_CODES` in `linkedin_job_filter/settings.py`.
 
-### Location filter
+### Upload job posts
 
-Every provider is filtered after fetching so that only jobs located in, or
-remote from, the countries in `ATS_ALLOWED_COUNTRY_CODES` (ISO 3166-1 alpha-2,
-default `("IN",)` in `linkedin_job_filter/settings.py`) are stored. A structured
-country from the API is used when available (Lever `country`, Ashby
-`addressCountry`); otherwise the location text is resolved with `pycountry` and
-`geonamescache`. A job open in several locations is kept if any of them is in an
-allowed country. "Remote - India" is kept, and so is a remote job that names no
-country ("Remote", "Anywhere", "Worldwide"), since it is open to candidates in
-India. Regions that exclude India ("EMEA", "Europe", "North America") are
-skipped silently, like any job whose locations are all known and outside India.
-A job is skipped with a warning only when a location could not be determined and
-none is in India, for example a region that may include India ("APAC", "APJ") or
-an unknown place. The warning lists just those locations and is logged once per
-distinct location per poll
-(`docker compose logs worker | grep "could not determine location"`).
-Common formats are understood: "India Locations", "IN-Bengaluru", "Remote - OR"
-(a US state), a bare "GB" (a country code), street addresses and "San Francisco
-Bay Area". The filter
-applies to jobs fetched from now on; jobs already stored are not removed.
-
-### Applicant data
-
-The apply feature fills forms from data you provide. All of it is personal and gitignored.
-
-1. Create the folders next to `manage.py`: `mkdir -p resumes profile`.
-2. Put your resume PDF in `resumes/`, and the background document the answers are
-   grounded in at `profile/background.md`. Lines containing `TODO` must be filled in
-   or removed.
-3. In the admin (`/admin/`), create your **Applicant profile** (one row), register the
-   PDF under **Resumes** and mark it as the default, and add any **Saved answers**.
-   A saved answer is found again by its normalized question, so "Expected CTC?" and
-   "expected ctc" are the same entry.
-4. Check the setup with `docker compose exec web python manage.py check_apply_setup`.
-
-Questions about work authorization, sponsorship, demographics (EEO), disability,
-veteran status, salary and notice period are never generated: they use a saved
-answer or ask you. The rules are in `job_agent/questions.py`. Data is stored
-unencrypted in the local SQLite database.
-
-Check polling and classification activity with:
-
-```bash
-docker compose logs -f beat worker
-```
-
-The source's last check, last successful poll, and most recent error are
-visible in Django admin. A source can be paused by clearing **Active**.
-
-## Manual text-file ingestion
-
-Upload a UTF-8 `.txt` file at `/ingest/`. Each post block is formatted as:
+Upload a UTF-8 `.txt` file at `/ingest/`, with one block per post:
 
 ```text
 https://www.linkedin.com/posts/example-post
@@ -216,46 +118,35 @@ Post text can span multiple lines.
 ---END-POST---
 ```
 
-Each upload creates a batch processed by a Celery worker. The batch page reports progress, duplicates, and per-post errors.
+The batch page shows progress, duplicates and errors for each post.
 
-## Development setup (without Docker)
+### Add your applicant data
 
-Use Python 3.12+ and uv. Install dependencies and refresh the lockfile after changing project dependencies:
+1. Put your resume PDF in `resumes/` and write your background document at `profile/background.md`. Fill in or remove every line that contains `TODO`.
+2. In the admin, create your **Applicant profile**, add your PDF under **Resumes** and mark it as the default, and add any **Saved answers**.
+3. Check the setup:
 
-```bash
-uv lock
-uv sync
-```
+   ```bash
+   docker compose exec web python manage.py check_apply_setup
+   ```
 
-Start Redis and Ollama separately, ensure `qwen3:8b` is available, then run:
+Questions about work authorization, sponsorship, demographics, disability, veteran status, salary and notice period are never answered automatically: they use a saved answer or ask you. All of this data is personal, is excluded from git, and is stored unencrypted in the local database.
 
-```bash
-uv run python manage.py migrate
-uv run python manage.py runserver
-uv run celery -A linkedin_job_filter worker --loglevel=info
-```
+### Change the model
 
-In another terminal, start Flower to monitor Celery:
+Set `OLLAMA_MODEL` (and `OLLAMA_HOST` if Ollama runs elsewhere) in `.env`, then run `docker compose up -d`.
 
-```bash
-uv run celery -A linkedin_job_filter flower
-```
+## Run without Docker (development)
 
-## Tests
+1. Install Python 3.12 or later and [uv](https://docs.astral.sh/uv/), and start Redis and Ollama locally.
+2. In `.env`, remove `DATA_DIR`, `DATABASE_PATH` and `MEDIA_ROOT` so data is kept in the project folder, and set `REDIS_URL=redis://localhost:6379/0` and `OLLAMA_HOST=http://localhost:11434`.
+3. Install and run, each long-running command in its own terminal:
 
-Run Django tests through Django's test runner so project settings and the app registry are initialized:
-
-```bash
-uv run python manage.py test job_classifier.tests -v 2
-uv run python manage.py test job_ingestor -v 2
-uv run python manage.py test job_agent -v 2
-uv run python manage.py test -v 2
-```
-
-The live integration tests call the local Ollama model and are skipped by default. Make sure Ollama is running and the configured model is available:
-
-```bash
-RUN_OLLAMA_TESTS=1 uv run python manage.py test job_classifier.tests_live -v 2
-```
-
-Set `OLLAMA_MODEL` to test another model. The live tests are behavioral checks, not deterministic unit tests, so review reasons and confidence when a case fails.
+   ```bash
+   uv sync
+   uv run python manage.py migrate
+   uv run python manage.py runserver
+   uv run celery -A linkedin_job_filter worker --loglevel=info
+   uv run celery -A linkedin_job_filter beat --loglevel=info
+   uv run celery -A linkedin_job_filter flower
+   ```
