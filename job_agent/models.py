@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 
+from . import wakeup
 from .questions import classify_question, normalize_question
 
 
@@ -156,6 +157,11 @@ class Tracking(models.Model):
     def __str__(self):
         return f"{self.post} ({self.get_status_display()})"
 
+    @property
+    def open_application(self):
+        """The application in progress, or None when there is none."""
+        return self.post.applications.filter(status=Application.Status.OPENED).first()
+
     def _require_status(self, *allowed):
         if self.status not in allowed:
             raise InvalidStatusTransition(
@@ -173,8 +179,10 @@ class Tracking(models.Model):
     # ``select_for_update`` so two requests cannot both pass the status check.
 
     def start_application(self):
+        """Queue the job for the assisted apply observer (``scripts/apply_observer.py``)."""
         self._require_status(self.Status.NEW)
-        Application.objects.create(post_id=self.post_id, mode=Application.Mode.MANUAL)
+        Application.objects.create(post_id=self.post_id, mode=Application.Mode.ASSISTED)
+        transaction.on_commit(wakeup.publish_queued)
         self.status = self.Status.APPLYING
         self.save(update_fields=["status"])
 
@@ -205,11 +213,17 @@ class Tracking(models.Model):
 
 
 class Application(models.Model):
-    """One attempt to apply to a job. Manual attempts are confirmed by the user,
-    because the app cannot observe a submit on a third-party site."""
+    """One attempt to apply to a job. Every attempt is confirmed by the user,
+    because the app cannot observe a submit on a third-party site.
+
+    An assisted attempt is queued until the host observer claims it
+    (``claimed_at``), and is filled by a Claude Code session until the user
+    reports it submitted or aborted.
+    """
 
     class Mode(models.TextChoices):
         MANUAL = "manual", "Manual"
+        ASSISTED = "assisted", "Assisted"
 
     class Status(models.TextChoices):
         OPENED = "opened", "Opened"
@@ -222,6 +236,9 @@ class Application(models.Model):
     mode = models.CharField(max_length=16, choices=Mode.choices, default=Mode.MANUAL)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPENED)
     opened_at = models.DateTimeField(auto_now_add=True)
+    claimed_at = models.DateTimeField(
+        null=True, blank=True, help_text="When the assisted apply observer picked it up."
+    )
     closed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -236,3 +253,21 @@ class Application(models.Model):
 
     def __str__(self):
         return f"{self.post} ({self.get_status_display()})"
+
+    @classmethod
+    def claim_next_assisted(cls):
+        """Claim the next assisted application for the observer, or return None
+        when none is waiting. One claimed earlier but never finished (the session
+        was closed before the user reported it) comes first, so it is completed
+        before new jobs. Call inside ``transaction.atomic``."""
+        waiting = cls.objects.select_for_update().filter(
+            mode=cls.Mode.ASSISTED, status=cls.Status.OPENED
+        )
+        application = (
+            waiting.filter(claimed_at__isnull=False).order_by("claimed_at", "id").first()
+            or waiting.order_by("opened_at", "id").first()
+        )
+        if application is not None and application.claimed_at is None:
+            application.claimed_at = timezone.now()
+            application.save(update_fields=["claimed_at"])
+        return application

@@ -45,7 +45,7 @@ services:
       - ./staticfiles:/app/staticfiles
     command: >
       gunicorn linkedin_job_filter.wsgi:application
-      --bind=0.0.0.0:8000 --workers=2 --timeout=120 --reload
+      --bind=0.0.0.0:8000 --workers=2 --threads=4 --timeout=120 --reload
     depends_on:
       migrate:
         condition: service_completed_successfully

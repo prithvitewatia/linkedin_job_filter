@@ -49,6 +49,7 @@ h1,h2,h3,p{margin-top:0}
 .role-tags{display:flex;flex-wrap:wrap;gap:7px}
 .role-tag{padding:6px 10px;border-radius:8px;background:#f3f5fa;color:#65718c;font-size:11px;font-weight:600}
 .job-reason{font-size:12px;line-height:1.6;color:#8a94a9;margin:10px 0 0;max-width:550px}
+.agent-status{font-size:12px;line-height:1.6;color:#4a5a7a;margin:10px 0 0;max-width:550px}
 .confidence{flex:0 0 150px}
 .confidence-label{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#8a94a9;margin-bottom:9px}
 .confidence-label strong{color:#1c9a73;font-size:13px}
